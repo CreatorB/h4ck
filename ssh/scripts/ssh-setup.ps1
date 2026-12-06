@@ -282,7 +282,8 @@ try {
 
   Write-Step "Mengatur $cfgPath"
   $lines = @()
-  if (Test-Path $cfgPath) {
+  $isNew = -not (Test-Path $cfgPath)
+  if (-not $isNew) {
     if (-not $DryRun) {
       Copy-Item $cfgPath ("{0}.bak-h4ck-{1}" -f $cfgPath, (Get-Date -Format 'yyyyMMddHHmmss'))
     }
@@ -296,11 +297,27 @@ try {
     "PermitRootLogin $permitRoot",
     '# END h4ck-ssh'
   )
+  if ($isNew) {
+    $lines = @(
+      'AuthorizedKeysFile .ssh/authorized_keys',
+      'Subsystem sftp sftp-server.exe',
+      '',
+      'Match Group administrators',
+      '       AuthorizedKeysFile __PROGRAMDATA__/ssh/administrators_authorized_keys'
+    )
+  }
   if ($DryRun) {
     Write-Host "[dry-run] tulis blok terkelola ke $cfgPath"
   } else {
     $all = @($block + $lines)
-    [System.IO.File]::WriteAllLines($cfgPath, $all, (New-Object System.Text.UTF8Encoding($false)))
+    $text = ($all -join "`r`n")
+    if ($text -notmatch '(?im)^\s*Match\s+Group\s+administrators') {
+      $text += "`r`n`r`nMatch Group administrators`r`n       AuthorizedKeysFile __PROGRAMDATA__/ssh/administrators_authorized_keys`r`n"
+    }
+    if ($text -notmatch '(?im)^\s*AuthorizedKeysFile\s') {
+      $text = $text -replace '(?m)^# END h4ck-ssh', "# END h4ck-ssh`r`nAuthorizedKeysFile .ssh/authorized_keys"
+    }
+    [System.IO.File]::WriteAllText($cfgPath, $text, (New-Object System.Text.UTF8Encoding($false)))
     Write-Host "Blok terkelola ditulis, salinan lama: $cfgPath.bak-h4ck-*"
   }
 
