@@ -1,13 +1,14 @@
-# h4ck
+# 
 
-> **Repo ini punya dua wajah.** Yang satu berisi **tool akses perangkat** untuk pekerjaan
-> lapangan — `ssh/` untuk memasang server SSH sekali jalan dari GitHub, `rustdesk/` dan
-> sejenisnya menyusul. Yang kedua adalah **buku catatan eksperimen agen AI**: tempat semua
-> yang kita coba, gagal, dan berhasil dicatat, supaya tidak hilang dan bisa dipakai lagi.
+> **Repo ini sekedar showcase.** Yang utama berisi **HELPER** untuk membantu menyelesaikan
+> beberapa tujuan, contohnya — `ssh/` untuk memasang server SSH sekali jalan dari GitHub, `**/` dan
+> lain lain tidak bisa saya publish. Yang kedua adalah **AGENTIC AI** bagaimana meng-orkestra-sikan AI
+> secara rapi versi saya, walaupun sekedar clue, tapi saya rasa sudah cukup mewakili, inshaAllah.
 
-## Clue: bentuk repo ini
+## Clue: AGENTIC AI
 
 ```
+# master agentic tiap memulai proyek selalu melakukan strukturisasi global config aturan baku keseluruhan proyek
 my-agents/                      <- repo lokal: template & perkakas (tidak dipublik)
 ├── template/                   <- kerangka yang disalin ke tiap proyek
 │   ├── AGENTS.md               <- aturan baku
@@ -16,8 +17,9 @@ my-agents/                      <- repo lokal: template & perkakas (tidak dipubl
 ├── docs/runbooks/              <- prosedur yang dibaca saat dibutuhkan
 └── work/                       <- status, task, laporan, secrets
 
+# dan ini lokal config sesuai preferensi masing masing proyek, biasanya saya buat 1 perusahaan sebagai 1 workspace
 creatorbe-workspace/            <- workspace lokal (nama disamarkan, isi tetap terpisah)
-├── AGENTS.md                   <- aturan lintas aplikasi
+├── AGENTS.md                   <- aturan lintas aplikasi dalam 1 perusahaan/server/group
 ├── CLAUDE.md
 ├── docs/runbooks/
 ├── work/                       <- status, task, laporan, secrets (rahasia ikut commit)
@@ -29,7 +31,7 @@ creatorbe-workspace/            <- workspace lokal (nama disamarkan, isi tetap t
     │   │   ├── install.ps1     <- bootstrap Windows (unduh dari raw GitHub)
     │   │   ├── install.sh      <- bootstrap Linux/macOS
     │   │   ├── scripts/        <- logika per platform
-    │   │   └── docs/runbooks/  <- prosedur, bukti trial, jebakan
+    │   │   └── docs/runbooks/  <- prosedur, bukti trial, jebakan (warning, lesson learned)
     │   └── ...                 <- eksperimen agen AI lain, dicatat di sini
     └── <app lain>/             <- tiap aplikasi = repo git sendiri di dalam apps/
 ```
@@ -41,24 +43,17 @@ creatorbe-workspace/            <- workspace lokal (nama disamarkan, isi tetap t
 - `CLAUDE.md` cuma **satu baris** penunjuk `@AGENTS.md`, supaya Claude Code memuat aturan yang
   sama tanpa duplikasi dan tanpa dua versi yang berbeda.
 - `work/` adalah **memori kerja** (status, task, laporan, keputusan). Tanpa itu, tiap sesi
-  baru mulai dari nol dan hasil eksperimen lama hilang.
+  baru mulai dari nol dan hasil eksperimen lama hilang. (bahkan bisa memiliki banyak profile claude berbeda dalam 1 env, claudeMinimax, claudeMax, claudePro, putus sesi dan resume dari model lain karena yang terpenting itu context)
+- `skill`, saya sendiri penganut general skill supaya tidak menjadikan tembok pembatas, kecuali ketika pengerjaan model AI mulai bias dan habis waktu untuk mencari referensi, kita bantu mereferensikan senjata yang tepat dari pengalaman kita sebelumnya.
 
-Workspace tempat repo ini berdiri sengaja memakai nama polos (`creatorbe-workspace`) supaya
-isi repo tidak ikut menyinggung pihak lain; yang menghadap ke publik tetap folder `apps/`
-berisi repo-repo milik sendiri. Aturan main repo tetap hidup di `my-agents`, salinannya
-tinggal di tiap proyek.
-
-## Nyanyian pendek untuk para teknisi
+## 
 
 > *Adaptif bukan adiktif,*
-> *otomasi boleh mati, tangan tetap jago.*
-> *Alat boleh mati, cara tetap kita pakai;*
-> *automation gugur bukan akhir, asal kita paham.*
-> *Sistem hanya alat, keahlian milik kita sendiri,*
-> *jadilah ahli sejati di bidangmu, bukan sekadar ikut-ikutan.*
+> *yang tertinggal tidak akan berkembang*
+> *dan yang bergantung akan terkekang.*
 >
-> Dan sebab Allah mencintai apabila seseorang mengerjakan sesuatu dengan benar, bersih, dan
-> profesional — jadi lakukan secukupnya, seprofesional mungkin.
+> "Dan Allah mencintai apabila seseorang mengerjakan sesuatu secara
+> profesional" — jadi lakukan sebaik mungkin, kuasai dan optimalisasi.
 
 ## Tool
 
