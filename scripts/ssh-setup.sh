@@ -13,6 +13,7 @@ AUTOSTART=1
 DRY_RUN=0
 STATUS_ONLY=0
 RELAX_POLICY=0
+CREATE_USER=0
 OS=""
 PASSWORD_FILE=""
 TMP_FILES=""
@@ -29,6 +30,7 @@ Windows, Linux, macOS, Android (Termux), dan iOS (jailbreak) didukung.
   --password SANDI         sandi akun (default: H4CK_SSH_PASSWORD, lalu ${DEFAULT_PASSWORD})
   --root-login             izinkan login root memakai sandi
   --no-autostart           jangan daftarkan autostart saat boot
+  --create-user            buat akun lokal kalau belum ada (dipakai bila akun utama adalah akun Microsoft)
   --relax-password-policy  longgarkan kebijakan sandi Windows (butuh Administrator)
   --dry-run                tampilkan rencana, jangan mengubah apa pun
   --status                 hanya tampilkan status
@@ -68,6 +70,7 @@ parse_args() {
       --password) PASSWORD="${2:?--password butuh nilai}"; shift 2 ;;
       --root-login) ROOT_LOGIN=1; shift ;;
       --no-autostart) AUTOSTART=0; shift ;;
+      --create-user) CREATE_USER=1; shift ;;
       --relax-password-policy) RELAX_POLICY=1; shift ;;
       --dry-run) DRY_RUN=1; shift ;;
       --status) STATUS_ONLY=1; shift ;;
@@ -265,6 +268,27 @@ ensure_host_keys() {
   plan as_root ssh-keygen -A
 }
 
+ensure_unix_user() {
+  if id "$USER_NAME" >/dev/null 2>&1; then
+    return 0
+  fi
+  if [ "$CREATE_USER" != 1 ]; then
+    die "Akun $USER_NAME tidak ada. Buat dulu dengan --create-user, atau pilih akun lain dengan --user."
+  fi
+  step "Membuat akun lokal $USER_NAME"
+  if [ "$DRY_RUN" = 1 ]; then
+    printf '[dry-run] useradd -m -s /bin/bash %s\n' "$USER_NAME"
+    return 0
+  fi
+  if command -v useradd >/dev/null 2>&1; then
+    as_root useradd -m -s /bin/bash "$USER_NAME"
+  elif command -v adduser >/dev/null 2>&1; then
+    as_root adduser --disabled-password --gecos "" "$USER_NAME"
+  else
+    die "Tidak ada useradd/adduser untuk membuat akun $USER_NAME"
+  fi
+}
+
 set_unix_password() {
   step "Menyandi akun $USER_NAME"
   if [ "$DRY_RUN" = 1 ]; then
@@ -348,6 +372,7 @@ setup_linux() {
   configure_unix_sshd /etc/ssh/sshd_config
   ensure_host_keys
   validate_sshd_config
+  ensure_unix_user
   set_unix_password
   enable_unix_service
 }
@@ -485,6 +510,7 @@ setup_windows() {
   [ "$ROOT_LOGIN" = 1 ] && args+=(-RootLogin)
   [ "$AUTOSTART" = 0 ] && args+=(-NoAutostart)
   [ "$RELAX_POLICY" = 1 ] && args+=(-RelaxPasswordPolicy)
+  [ "$CREATE_USER" = 1 ] && args+=(-CreateUser)
   [ "$DRY_RUN" = 1 ] && args+=(-DryRun)
   [ "$STATUS_ONLY" = 1 ] && args+=(-Status)
   if [ "$STATUS_ONLY" = 0 ] && [ "$DRY_RUN" = 0 ]; then
@@ -495,6 +521,7 @@ setup_windows() {
   powershell.exe "${args[@]}" || rc=$?
   cleanup
   PASSWORD_FILE=""
+  say "Log detail: $(win_path "${TEMP:-/tmp}/h4ck-install.log")"
   return $rc
 }
 
@@ -574,7 +601,7 @@ main() {
   validate_password
 
   if [ "$OS" = windows ]; then
-    setup_windows
+    setup_windows || return $?
     return 0
   fi
 

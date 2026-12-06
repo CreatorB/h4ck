@@ -7,7 +7,8 @@ param(
   [switch]$DryRun,
   [switch]$Status,
   [switch]$Elevated,
-  [switch]$RelaxPasswordPolicy
+  [switch]$RelaxPasswordPolicy,
+  [switch]$CreateUser
 )
 
 $ErrorActionPreference = 'Stop'
@@ -23,6 +24,13 @@ function Test-Admin {
 }
 
 function Write-Step($message) { Write-Host "==> $message" }
+
+function Write-Log($message) {
+  try {
+    Add-Content -LiteralPath (Join-Path $env:TEMP 'h4ck-install.log') -Value ("[{0}] {1}" -f (Get-Date -Format 'HH:mm:ss'), $message) -Encoding UTF8 -ErrorAction SilentlyContinue
+  } catch {
+  }
+}
 
 function Read-Password {
   if ($PasswordFile) {
@@ -118,6 +126,7 @@ if ((-not (Test-Admin)) -and (-not $DryRun) -and (-not $Status)) {
   if ($DryRun) { $argList += '-DryRun' }
   if ($Status) { $argList += '-Status' }
   if ($RelaxPasswordPolicy) { $argList += '-RelaxPasswordPolicy' }
+  if ($CreateUser) { $argList += '-CreateUser' }
   try {
     $proc = Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $argList -Wait -PassThru
     exit $proc.ExitCode
@@ -144,6 +153,7 @@ Write-Host ""
 
 try {
   $script:Password = Read-Password
+  Write-Log "mulai: user=$target port=$Port dryrun=$DryRun elevate=$Elevated"
   if ((-not $DryRun) -and (-not $script:Password)) {
     throw "Sandi kosong. Berikan --password, variabel H4CK_SSH_PASSWORD, atau berkas sandi."
   }
@@ -205,6 +215,7 @@ try {
       if ($LASTEXITCODE -ne 0) {
         throw "Konfigurasi sshd tidak valid. Perbaiki $cfgPath lalu ulangi."
       }
+      Write-Log "validasi sshd -t OK"
     }
   }
 
@@ -235,12 +246,36 @@ try {
     if (-not $script:Password) {
       throw "Sandi kosong. Berikan --password, variabel H4CK_SSH_PASSWORD, atau berkas sandi."
     }
+    $secure = ConvertTo-SecureString -String $script:Password -AsPlainText -Force
+    $exists = [bool](Get-LocalUser -Name $target -ErrorAction SilentlyContinue)
+    if (-not $exists) {
+      if (-not $CreateUser) {
+        throw "Akun $target tidak ada. Buat dulu (--create-user), atau pilih akun lain dengan --user."
+      }
+      try {
+        New-LocalUser -Name $target -Password $secure -PasswordNeverExpires -AccountNeverExpires -Description 'Akun lokal untuk SSH' -ErrorAction Stop | Out-Null
+        Write-Host "Akun lokal $target dibuat."
+      } catch {
+        Write-Warning "New-LocalUser gagal: $($_.Exception.Message). Mencoba net user."
+        $addOut = & net.exe user $target $script:Password /add 2>&1
+        if ($LASTEXITCODE -ne 0) {
+          throw "Gagal membuat akun ${target}: $addOut"
+        }
+        Write-Host "Akun $target dibuat (net user)."
+      }
+      try {
+        Add-LocalGroupMember -Group 'Administrators' -Member $target -ErrorAction Stop
+        Write-Host "Akun $target masuk group Administrators."
+      } catch {
+        Write-Warning "Gagal menambah $target ke group Administrators: $($_.Exception.Message)"
+      }
+    }
     $ok = $false
     try {
-      $secure = ConvertTo-SecureString -String $script:Password -AsPlainText -Force
-      Set-LocalUser -Name $target -Password $secure
+      Set-LocalUser -Name $target -Password $secure -ErrorAction Stop
       $ok = $true
       Write-Host "Sandi akun $target disetel (Set-LocalUser)."
+      Write-Log "sandi $target disetel via Set-LocalUser"
     } catch {
       Write-Warning "Set-LocalUser gagal: $($_.Exception.Message). Mencoba net user."
     }
@@ -248,7 +283,7 @@ try {
       $out = & net.exe user $target $script:Password 2>&1
       if ($LASTEXITCODE -ne 0) {
         Write-Warning "net user gagal: $out"
-        throw "Gagal menyetel sandi akun $target. Windows bisa menolak sandi pendek (< 8 karakter) atau tanpa variasi. Pakai sandi yang comply, atau jalankan ulang dengan -RelaxPasswordPolicy."
+        throw "Gagal menyetel sandi akun $target. Akun Microsoft (MSA) tidak bisa diubah lewat 'net user' dan password-nya yang dipakai OpenSSH adalah password akun Microsoft, bukan password lokal. Pakai akun lokal terpisah dengan --create-user."
       }
       Write-Host "Sandi akun $target disetel (net user)."
     }
@@ -281,6 +316,7 @@ try {
     }
     Restart-Service -Name sshd
     Write-Host "Layanan sshd dijalankan ulang dengan konfigurasi baru."
+    Write-Log "layanan sshd direstart, startup=$((Get-CimInstance Win32_Service -Filter "Name='sshd'").StartMode)"
   }
 
   Write-Host ""
@@ -288,7 +324,9 @@ try {
   exit $(if ($ok) { 0 } else { 1 })
 } catch {
   Write-Host "GAGAL: $($_.Exception.Message)"
+  Write-Log "GAGAL: $($_.Exception.Message)"
   exit 1
 } finally {
   Remove-PasswordFile
+  Write-Log "selesai"
 }

@@ -58,8 +58,14 @@ Catatan:
 - `net user`/kebijakan sandi lokal bisa menolak sandi pendek (< 8 karakter) atau tanpa
   variasi: pakai `-RelaxPasswordPolicy` (minimum panjang 1, kompleksitas 0) atau pilih
   sandi yang comply.
-- Akun Microsoft/Active Directory bisa menolak penggantian sandi. Setel lewat
-  Pengaturan Pengguna atau pakai akun lokal.
+- Akun Microsoft/Active Directory bisa menolak penggantian sandi. Untuk akun Microsoft (MSA),
+  `net user` menolak dengan "system is not authoritative" dan OpenSSH memakai password akun
+  Microsoft, bukan password lokal. Pakai akun lokal terpisah:
+  ```bash
+  bash scripts/ssh-setup.sh --user sshuser --create-user
+  ```
+  Akun itu dibuat lokal, dimasukkan ke group Administrators, lalu password-nya disetel dan
+  login SSH memakai password itu.
 - Sandi tidak masuk argumen baris perintah: skrip menulisnya ke berkas sementara lalu
   menghapusnya setelah dipakai.
 
@@ -136,6 +142,7 @@ lewat `/var/jb` atau `/Applications/Cydia.app`:
 | SSH mati setelah reboot | Autostart tidak terdaftar | `systemctl enable ssh`, atau cek `~/.termux/boot/ssh-server` |
 | Port berubah tapi tidak bisa masuk | Firewall diarahkan ke port baru, sshd masih di port lama | `systemctl restart ssh` / `Restart-Service sshd` (sudah dilakukan skrip) |
 | Windows: `The password does not meet the password policy requirements` | Kebijakan sandi lokal | Jalankan ulang dengan `-RelaxPasswordPolicy` atau pakai sandi lain |
+| Windows: `The system is not authoritative for the specified account` | Akun Microsoft (MSA) | Pakai akun lokal terpisah: `--user sshuser --create-user` |
 | Debian/Ubuntu: `chpasswd` gagal | `pam_pwquality` minimal 8 karakter | Pakai sandi minimal 8 karakter atau longgarkan kebijakan PAM |
 | Termux: `passwd` gagal | Butuh terminal interaktif | Jalankan `passwd` manual di Termux |
 | `sshd` gagal start di Linux | Konfigurasi salah | `sshd -t` untuk validasi, `journalctl -u ssh -n 50` |

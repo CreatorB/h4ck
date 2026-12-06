@@ -36,6 +36,7 @@ powershell -ExecutionPolicy Bypass -File scripts/ssh-setup.ps1
 | `--password SANDI` | Sandi akun. Default: `H4CK_SSH_PASSWORD`, lalu nilai bawaan di skrip. |
 | `--root-login` | Mengizinkan login root memakai sandi. |
 | `--no-autostart` | Tidak mendaftarkan autostart saat boot. |
+| `--create-user` | Buat akun lokal kalau belum ada (dipakai bila akun utama adalah akun Microsoft). |
 | `--relax-password-policy` | Melonggarkan kebijakan sandi Windows (butuh Administrator). |
 | `--dry-run` | Menampilkan rencana tanpa mengubah apa pun. |
 | `--status` | Hanya menampilkan status. |
@@ -71,7 +72,12 @@ direstart supaya perubahan berlaku seketika.
 5. Sandi tidak pernah diteruskan lewat argumen perintah ke PowerShell: skrip memakai
    berkas sementara yang dihapus setelah dipakai. Di macOS, `dscl` tetap sempat
    menampilkan sandi di daftar proses.
-6. iOS tanpa jailbreak tidak punya `sshd`; skrip menampilkan alternatif, bukan mengarang
+6. **Akun Microsoft di Windows**: OpenSSH memakai password akun Microsoft, bukan password
+   lokal yang di-set skrip, dan `net user` menolak akun MSA. Pakai akun lokal terpisah:
+   ```bash
+   bash scripts/ssh-setup.sh --user sshuser --create-user
+   ```
+7. iOS tanpa jailbreak tidak punya `sshd`; skrip menampilkan alternatif, bukan mengarang
    instalasi.
 
 ## Verifikasi
