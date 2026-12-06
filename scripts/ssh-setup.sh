@@ -466,8 +466,8 @@ setup_windows() {
     write_password_file
     args+=(-PasswordFile "$(win_path "$PASSWORD_FILE")")
   fi
-  powershell.exe "${args[@]}"
-  local rc=$?
+  local rc=0
+  powershell.exe "${args[@]}" || rc=$?
   cleanup
   PASSWORD_FILE=""
   return $rc
@@ -533,14 +533,15 @@ main() {
   [ "$ROOT_LOGIN" = 1 ] && PERMIT_ROOT="yes"
 
   if [ "$STATUS_ONLY" = 1 ]; then
+    local rc=0
     case "$OS" in
-      windows) status_windows ;;
-      android) status_android ;;
-      ios) status_ios ;;
-      linux|macos) status_unix ;;
+      windows) status_windows || rc=$? ;;
+      android) status_android || rc=$? ;;
+      ios) status_ios || rc=$? ;;
+      linux|macos) status_unix || rc=$? ;;
       *) die "Sistem operasi tidak didukung: $(uname -a)" ;;
     esac
-    return 0
+    return $rc
   fi
 
   validate_inputs
