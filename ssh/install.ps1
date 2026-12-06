@@ -70,6 +70,10 @@ if (-not (Is-System)) {
     exit 1
   }
 
+  if (-not $User) {
+    $User = ([Security.Principal.WindowsIdentity]::GetCurrent().Name -split '\\')[-1]
+  }
+
   Write-Step "Menjalankan lewat scheduled task sebagai SYSTEM (butuh untuk Windows Capability)"
   $payload = @{
     user         = $User
@@ -121,6 +125,10 @@ if (-not (Is-System)) {
   }
   $code = 0
 } else {
+  if (-not $User) {
+    Write-Host "Akun target tidak diketahui. Jalankan dengan -User NAMA, atau set H4CK_SSH_USER."
+    exit 1
+  }
   Write-Step "Menjalankan pemasangan sebagai SYSTEM"
   $setupCode = (Invoke-WebRequest -Uri "$base/scripts/ssh-setup.ps1?v=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())" -UseBasicParsing).Content
   try {
