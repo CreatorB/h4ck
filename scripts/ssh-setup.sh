@@ -354,6 +354,7 @@ setup_linux() {
 
 setup_macos() {
   configure_unix_sshd /etc/ssh/sshd_config
+  ensure_host_keys
   validate_sshd_config
 
   step "Mengaktifkan Remote Login (launchd com.openssh.sshd)"
