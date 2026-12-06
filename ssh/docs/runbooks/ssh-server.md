@@ -147,6 +147,41 @@ lewat `/var/jb` atau `/Applications/Cydia.app`:
 | Termux: `passwd` gagal | Butuh terminal interaktif | Jalankan `passwd` manual di Termux |
 | `sshd` gagal start di Linux | Konfigurasi salah | `sshd -t` untuk validasi, `journalctl -u ssh -n 50` |
 
+## Bukti trial di lab (PC guru, 192.168.0.100)
+
+Diverifikasi 06-Des-2026 dari SERVERPC-ITS lewat WinRM, memakai installer dari repo
+(branch `main`, raw GitHub):
+
+| Langkah | Hasil |
+|---|---|
+| `Invoke-Command ... irm .../install.ps1 \| iex` | Installer jalan penuh, elevate sendiri jadi SYSTEM lewat scheduled task |
+| OpenSSH Server di PC target | Terpasang dari Windows Capability (butuh internet) |
+| `sshd_config` | Ditulis blok terkelola + default Windows (`Match Group administrators`, `AuthorizedKeysFile`, `Subsystem`) |
+| Public key operator | Tertulis di `C:\ProgramData\sshdministrators_authorized_keys`, ACL `Administrators` + `SYSTEM` saja |
+| Layanan | `sshd` Running, startup `Automatic` |
+| Firewall | `OpenSSH-Server-In-TCP` True / Any / Allow, port 22 |
+| Login password | `ssh user@192.168.0.100` → **berhasil** |
+| Login public key | `ssh -i id_rsa user@192.168.0.100` → **berhasil** |
+
+Empat jebakan yang ketemu saat trial dan sudah diperbaiki di skrip:
+
+1. **Execution policy** memblokir berkas `.ps1` yang diunduh → installer memakai `Invoke-Expression`,
+   bukan menjalankan berkas.
+2. **WinRM tidak boleh menjalankan DISM** (`Access is denied`) → installer membuat scheduled task
+   sebagai SYSTEM, lalu membaca log hasilnya.
+3. **Cache CDN `raw.githubusercontent.com`** (max-age 300 detik) menyajikan versi lama → installer
+   mengunci ke commit SHA lewat GitHub API sebelum mengunduh.
+4. **Konfigurasi baru harus memuat default Windows.** Kalau `sshd_config` hanya berisi blok
+   terkelola, blok `Match Group administrators` hilang → public key untuk akun admin tidak
+   pernah dibaca.
+
+## Jebakan klien (bukan server)
+
+| Gejala | Penyebab | Solusi |
+|---|---|---|
+| `Permission denied` padahal sandi benar | Git Bash bawaan (`C:/Program Files/Git/usr/bin/ssh.exe`) mengirim password dengan karakter tambahan | Pakai `C:/Windows/System32/OpenSSH/ssh.exe` atau `C:/msys64/usr/bin/ssh.exe` |
+| Login lewat dialog kredensial Windows | Itu perilaku normal `ssh.exe` bawaan Windows: masukkan user + sandi di dialog itu | Pakai sandi yang dipasang installer |
+
 ## Checklist QA
 
 1. Prasyarat: akun punya hak admin/root, perangkat punya IP yang bisa dijangkau.

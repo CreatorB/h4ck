@@ -47,6 +47,28 @@ Windows tanpa Git Bash:
 powershell -ExecutionPolicy Bypass -File scripts/ssh-setup.ps1
 ```
 
+## Menjalankan dari server (PowerShell Remoting)
+
+Untuk PC yang sudah ada WinRM (mis. PC lab), installer bisa didorong dari server tanpa
+sentuh keyboard PC target:
+
+```powershell
+$cred = Get-Credential 'PC-GURU\user'
+Invoke-Command -ComputerName 192.168.0.100 -Credential $cred -ScriptBlock {
+  irm https://raw.githubusercontent.com/CreatorB/h4ck/main/ssh/install.ps1 | iex
+}
+```
+
+Installer mem elevate sendiri lewat scheduled task sebagai SYSTEM, jadi tidak butuh UAC
+di PC target (Windows Capability dan perubahan policy hanya bisa jalan sebagai SYSTEM).
+
+## Catatan klien Windows
+
+Sandy login dari **PowerShell bawaan Windows** (`C:/Windows/System32/OpenSSH/ssh.exe`)
+atau **MSYS2** (`C:/msys64/usr/bin/ssh.exe`). Git Bash bawaan
+(`C:/Program Files/Git/usr/bin/ssh.exe`) mengirim password dengan karakter tambahan
+sehingga server menolaknya: "Permission denied" padahal sandinya benar.
+
 ## Opsi
 
 | Opsi | Fungsi |
@@ -57,6 +79,7 @@ powershell -ExecutionPolicy Bypass -File scripts/ssh-setup.ps1
 | `--root-login` | Mengizinkan login root memakai sandi. |
 | `--no-autostart` | Tidak mendaftarkan autostart saat boot. |
 | `--create-user` | Buat akun lokal kalau belum ada (dipakai bila akun utama adalah akun Microsoft). |
+| `--pubkey` / `--pubkey-url` | Public key operator (isi inline, path file, atau URL) ditulis ke `administrators_authorized_keys` + ACL ketat. |
 | `--relax-password-policy` | Melonggarkan kebijakan sandi Windows (butuh Administrator). |
 | `--dry-run` | Menampilkan rencana tanpa mengubah apa pun. |
 | `--status` | Hanya menampilkan status. |
