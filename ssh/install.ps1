@@ -33,27 +33,22 @@ function Read-Secret {
 
 $script:Secret = Read-Secret
 
-function New-SecretFile {
-  $path = Join-Path $env:TEMP ("h4ck-pass.{0}.tmp" -f ([guid]::NewGuid().ToString('N').Substring(0, 8)))
-  Set-Content -LiteralPath $path -Value $script:Secret -NoNewline -Encoding UTF8
-  return $path
-}
+$env:H4CK_SSH_PASSWORD = $script:Secret
+$env:H4CK_SSH_PORT = "$Port"
+if ($User) { $env:H4CK_SSH_USER = $User } else { $env:H4CK_SSH_USER = '' }
+if ($CreateUser) { $env:H4CK_SSH_CREATE_USER = '1' } else { $env:H4CK_SSH_CREATE_USER = '' }
+if ($NoAutostart) { $env:H4CK_SSH_NO_AUTOSTART = '1' } else { $env:H4CK_SSH_NO_AUTOSTART = '' }
+if ($RelaxPasswordPolicy) { $env:H4CK_SSH_RELAX_POLICY = '1' } else { $env:H4CK_SSH_RELAX_POLICY = '' }
+
+$secretFile = Join-Path $env:TEMP ("h4ck-pass.{0}.tmp" -f ([guid]::NewGuid().ToString('N').Substring(0, 8)))
+Set-Content -LiteralPath $secretFile -Value $script:Secret -NoNewline -Encoding UTF8
+$env:H4CK_SSH_PASSWORD_FILE = $secretFile
 
 if (-not (Test-Admin)) {
   Write-Step "Elevasi ke Administrator (terima prompt UAC)"
-  $self = Join-Path $env:TEMP 'h4ck-ssh-install.ps1'
-  Invoke-WebRequest -Uri "$base/install.ps1" -OutFile $self -UseBasicParsing
-  try { Unblock-File -LiteralPath $self -ErrorAction SilentlyContinue } catch { }
-  $secretFile = New-SecretFile
-  $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f $self))
-  $argList += @('-Port', "$Port")
-  $argList += @('-PasswordFile', ('"{0}"' -f $secretFile))
-  if ($User) { $argList += @('-User', ('"{0}"' -f $User)) }
-  if ($CreateUser) { $argList += '-CreateUser' }
-  if ($NoAutostart) { $argList += '-NoAutostart' }
-  if ($RelaxPasswordPolicy) { $argList += '-RelaxPasswordPolicy' }
+  $payload = "irm $base/install.ps1 | iex"
   try {
-    $proc = Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $argList -Wait -PassThru
+    $proc = Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $payload) -Wait -PassThru
     exit $proc.ExitCode
   } catch {
     Write-Host "Elevation dibatalkan atau gagal: $($_.Exception.Message)"
@@ -64,24 +59,16 @@ if (-not (Test-Admin)) {
 }
 
 Write-Step "Mengunduh skrip pemasangan dari $base"
-$setup = Join-Path $env:TEMP 'h4ck-ssh-setup.ps1'
-Invoke-WebRequest -Uri "$base/scripts/ssh-setup.ps1" -OutFile $setup -UseBasicParsing
-try { Unblock-File -LiteralPath $setup -ErrorAction SilentlyContinue } catch { }
-try { Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force -ErrorAction SilentlyContinue } catch { }
-$secretFile = New-SecretFile
-$argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f $setup))
-$argList += @('-Port', "$Port")
-$argList += @('-PasswordFile', ('"{0}"' -f $secretFile))
-if ($User) { $argList += @('-User', ('"{0}"' -f $User)) }
-if ($CreateUser) { $argList += '-CreateUser' }
-if ($NoAutostart) { $argList += '-NoAutostart' }
-if ($RelaxPasswordPolicy) { $argList += '-RelaxPasswordPolicy' }
+$setupCode = (Invoke-WebRequest -Uri "$base/scripts/ssh-setup.ps1" -UseBasicParsing).Content
+
 try {
-  & $setup @argList
+  Invoke-Expression $setupCode
   $code = $LASTEXITCODE
+} catch {
+  Write-Host "GAGAL: $($_.Exception.Message)"
+  $code = 1
 } finally {
   if (Test-Path $secretFile) { Remove-Item -LiteralPath $secretFile -Force -ErrorAction SilentlyContinue }
-  if (Test-Path $setup) { Remove-Item -LiteralPath $setup -Force -ErrorAction SilentlyContinue }
 }
 
 if ($code -ne 0) {

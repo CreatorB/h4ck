@@ -1,6 +1,6 @@
 param(
   [string]$User = "",
-  [int]$Port = 22,
+  [int]$Port = 0,
   [string]$PasswordFile = "",
   [switch]$RootLogin,
   [switch]$NoAutostart,
@@ -16,6 +16,16 @@ $capName = 'OpenSSH.Server~~~~0.0.1.0'
 $cfgPath = Join-Path $env:ProgramData 'ssh\sshd_config'
 $ruleName = 'OpenSSH-Server-In-TCP'
 $script:Password = ''
+
+if ($Port -eq 0) {
+  $envPort = $env:H4CK_SSH_PORT
+  if ($envPort -and ([int]$envPort -gt 0)) { $Port = [int]$envPort } else { $Port = 22 }
+}
+if (-not $User -and $env:H4CK_SSH_USER) { $User = $env:H4CK_SSH_USER }
+if (-not $PasswordFile -and $env:H4CK_SSH_PASSWORD_FILE) { $PasswordFile = $env:H4CK_SSH_PASSWORD_FILE }
+if ($env:H4CK_SSH_CREATE_USER -eq '1') { $CreateUser = $true }
+if ($env:H4CK_SSH_NO_AUTOSTART -eq '1') { $NoAutostart = $true }
+if ($env:H4CK_SSH_RELAX_POLICY -eq '1') { $RelaxPasswordPolicy = $true }
 
 function Test-Admin {
   $id = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -44,6 +54,58 @@ function Read-Password {
     return $env:H4CK_SSH_PASSWORD
   }
   return ''
+}
+
+function Set-AccountPassword {
+  param([string]$Name, [string]$Plain)
+  $errors = @()
+  try {
+    if (-not (Get-Command ConvertTo-SecureString -ErrorAction SilentlyContinue)) {
+      throw 'ConvertTo-SecureString tidak tersedia di sesi ini'
+    }
+    $secure = ConvertTo-SecureString -String $Plain -AsPlainText -Force
+    Set-LocalUser -Name $Name -Password $secure -ErrorAction Stop
+    return 'Set-LocalUser'
+  } catch {
+    $errors += "Set-LocalUser: $($_.Exception.Message)"
+  }
+  try {
+    ([ADSI]"WinNT://./$Name,user").SetPassword($Plain)
+    return 'ADSI WinNT'
+  } catch {
+    $errors += "ADSI WinNT: $($_.Exception.Message)"
+  }
+  try {
+    $out = & net.exe user $Name $Plain 2>&1
+    if ($LASTEXITCODE -eq 0) { return 'net user' }
+    $errors += "net user: $out"
+  } catch {
+    $errors += "net user: $($_.Exception.Message)"
+  }
+  throw ("Gagal menyetel sandi akun $Name. " + ($errors -join ' | '))
+}
+
+function New-Account {
+  param([string]$Name, [string]$Plain)
+  $errors = @()
+  try {
+    if (-not (Get-Command ConvertTo-SecureString -ErrorAction SilentlyContinue)) {
+      throw 'ConvertTo-SecureString tidak tersedia di sesi ini'
+    }
+    $secure = ConvertTo-SecureString -String $Plain -AsPlainText -Force
+    New-LocalUser -Name $Name -Password $secure -PasswordNeverExpires -AccountNeverExpires -Description 'Akun lokal untuk SSH' -ErrorAction Stop | Out-Null
+    return 'New-LocalUser'
+  } catch {
+    $errors += "New-LocalUser: $($_.Exception.Message)"
+  }
+  try {
+    $out = & net.exe user $Name $Plain /add 2>&1
+    if ($LASTEXITCODE -eq 0) { return 'net user /add' }
+    $errors += "net user /add: $out"
+  } catch {
+    $errors += "net user /add: $($_.Exception.Message)"
+  }
+  throw ("Gagal membuat akun $Name. " + ($errors -join ' | '))
 }
 
 function Remove-PasswordFile {
@@ -241,28 +303,18 @@ try {
 
   Write-Step "Menyetel sandi akun $target"
   if ($DryRun) {
-    Write-Host "[dry-run] Set-LocalUser / net user untuk $target"
+    Write-Host "[dry-run] Set-LocalUser / ADSI / net user untuk $target"
   } else {
     if (-not $script:Password) {
       throw "Sandi kosong. Berikan --password, variabel H4CK_SSH_PASSWORD, atau berkas sandi."
     }
-    $secure = ConvertTo-SecureString -String $script:Password -AsPlainText -Force
     $exists = [bool](Get-LocalUser -Name $target -ErrorAction SilentlyContinue)
     if (-not $exists) {
       if (-not $CreateUser) {
         throw "Akun $target tidak ada. Buat dulu (--create-user), atau pilih akun lain dengan --user."
       }
-      try {
-        New-LocalUser -Name $target -Password $secure -PasswordNeverExpires -AccountNeverExpires -Description 'Akun lokal untuk SSH' -ErrorAction Stop | Out-Null
-        Write-Host "Akun lokal $target dibuat."
-      } catch {
-        Write-Warning "New-LocalUser gagal: $($_.Exception.Message). Mencoba net user."
-        $addOut = & net.exe user $target $script:Password /add 2>&1
-        if ($LASTEXITCODE -ne 0) {
-          throw "Gagal membuat akun ${target}: $addOut"
-        }
-        Write-Host "Akun $target dibuat (net user)."
-      }
+      $made = New-Account -Name $target -Plain $script:Password
+      Write-Host "Akun lokal $target dibuat ($made)."
       try {
         Add-LocalGroupMember -Group 'Administrators' -Member $target -ErrorAction Stop
         Write-Host "Akun $target masuk group Administrators."
@@ -270,23 +322,9 @@ try {
         Write-Warning "Gagal menambah $target ke group Administrators: $($_.Exception.Message)"
       }
     }
-    $ok = $false
-    try {
-      Set-LocalUser -Name $target -Password $secure -ErrorAction Stop
-      $ok = $true
-      Write-Host "Sandi akun $target disetel (Set-LocalUser)."
-      Write-Log "sandi $target disetel via Set-LocalUser"
-    } catch {
-      Write-Warning "Set-LocalUser gagal: $($_.Exception.Message). Mencoba net user."
-    }
-    if (-not $ok) {
-      $out = & net.exe user $target $script:Password 2>&1
-      if ($LASTEXITCODE -ne 0) {
-        Write-Warning "net user gagal: $out"
-        throw "Gagal menyetel sandi akun $target. Akun Microsoft (MSA) tidak bisa diubah lewat 'net user' dan password-nya yang dipakai OpenSSH adalah password akun Microsoft, bukan password lokal. Pakai akun lokal terpisah dengan --create-user."
-      }
-      Write-Host "Sandi akun $target disetel (net user)."
-    }
+    $how = Set-AccountPassword -Name $target -Plain $script:Password
+    Write-Host "Sandi akun $target disetel ($how)."
+    Write-Log "sandi $target disetel via $how"
   }
 
   Write-Step "Meneruskan port $Port lewat firewall"
@@ -296,11 +334,12 @@ try {
     $rule = Get-NetFirewallRule -Name $ruleName -ErrorAction SilentlyContinue
     if ($rule) {
       $rule | Get-NetFirewallPortFilter -ErrorAction SilentlyContinue | Set-NetFirewallPortFilter -Protocol TCP -LocalPort $Port
-      $rule | Set-NetFirewallRule -Enabled True -Direction Inbound -Action Allow -Profile Private
+      $rule | Set-NetFirewallRule -Enabled True -Direction Inbound -Action Allow -Profile Any
     } else {
-      New-NetFirewallRule -Name $ruleName -DisplayName 'OpenSSH Server (sshd)' -Enabled True -Direction Inbound -Protocol TCP -Action Allow -LocalPort $Port -Profile Private | Out-Null
+      New-NetFirewallRule -Name $ruleName -DisplayName 'OpenSSH Server (sshd)' -Enabled True -Direction Inbound -Protocol TCP -Action Allow -LocalPort $Port -Profile Any | Out-Null
     }
-    Write-Host "Aturan firewall siap (profil Private)."
+    Write-Host "Aturan firewall siap (profil Any)."
+    Write-Warning "Port $Port terbuka untuk semua profil jaringan. Persempit ke Private bila PC hanya di jaringan tepercaya."
   }
 
   Write-Step "Mengatur layanan sshd"
