@@ -10,6 +10,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ($env:H4CK_SSH_BRANCH) { $Branch = $env:H4CK_SSH_BRANCH }
 $base = "https://raw.githubusercontent.com/CreatorB/h4ck/$Branch/ssh"
 $defaultPassword = "12345678"
 $logPath = 'C:\Windows\Temp\h4ck-ssh-install.log'
