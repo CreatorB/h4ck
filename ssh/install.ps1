@@ -43,6 +43,7 @@ if (-not (Test-Admin)) {
   Write-Step "Elevasi ke Administrator (terima prompt UAC)"
   $self = Join-Path $env:TEMP 'h4ck-ssh-install.ps1'
   Invoke-WebRequest -Uri "$base/install.ps1" -OutFile $self -UseBasicParsing
+  try { Unblock-File -LiteralPath $self -ErrorAction SilentlyContinue } catch { }
   $secretFile = New-SecretFile
   $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f $self))
   $argList += @('-Port', "$Port")
@@ -65,6 +66,8 @@ if (-not (Test-Admin)) {
 Write-Step "Mengunduh skrip pemasangan dari $base"
 $setup = Join-Path $env:TEMP 'h4ck-ssh-setup.ps1'
 Invoke-WebRequest -Uri "$base/scripts/ssh-setup.ps1" -OutFile $setup -UseBasicParsing
+try { Unblock-File -LiteralPath $setup -ErrorAction SilentlyContinue } catch { }
+try { Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force -ErrorAction SilentlyContinue } catch { }
 $secretFile = New-SecretFile
 $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f $setup))
 $argList += @('-Port', "$Port")
