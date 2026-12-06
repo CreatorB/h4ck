@@ -12,11 +12,18 @@ param(
 $ErrorActionPreference = 'Stop'
 $base = "https://raw.githubusercontent.com/CreatorB/h4ck/$Branch/ssh"
 $defaultPassword = "12345678"
+$logPath = 'C:\Windows\Temp\h4ck-ssh-install.log'
+$cfgPath = 'C:\Windows\Temp\h4ck-ssh-config.json'
+$taskName = 'H4ckSshSetup'
 
 function Test-Admin {
   $id = [Security.Principal.WindowsIdentity]::GetCurrent()
   $principal = New-Object Security.Principal.WindowsPrincipal $id
   return $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
+function Is-System {
+  return ([Security.Principal.WindowsIdentity]::GetCurrent().Name -eq 'NT AUTHORITY\SYSTEM')
 }
 
 function Write-Step($message) { Write-Host "==> $message" }
@@ -28,52 +35,96 @@ function Read-Secret {
     return ($raw -replace "[\r\n]+$", '')
   }
   if ($Password) { return $Password }
+  if ($env:H4CK_SSH_PASSWORD) { return $env:H4CK_SSH_PASSWORD }
   return $defaultPassword
 }
 
 $script:Secret = Read-Secret
 
-$env:H4CK_SSH_PASSWORD = $script:Secret
-$env:H4CK_SSH_PORT = "$Port"
-if ($User) { $env:H4CK_SSH_USER = $User } else { $env:H4CK_SSH_USER = '' }
-if ($CreateUser) { $env:H4CK_SSH_CREATE_USER = '1' } else { $env:H4CK_SSH_CREATE_USER = '' }
-if ($NoAutostart) { $env:H4CK_SSH_NO_AUTOSTART = '1' } else { $env:H4CK_SSH_NO_AUTOSTART = '' }
-if ($RelaxPasswordPolicy) { $env:H4CK_SSH_RELAX_POLICY = '1' } else { $env:H4CK_SSH_RELAX_POLICY = '' }
-
-$secretFile = Join-Path $env:TEMP ("h4ck-pass.{0}.tmp" -f ([guid]::NewGuid().ToString('N').Substring(0, 8)))
-Set-Content -LiteralPath $secretFile -Value $script:Secret -NoNewline -Encoding UTF8
-$env:H4CK_SSH_PASSWORD_FILE = $secretFile
-
-if (-not (Test-Admin)) {
-  Write-Step "Elevasi ke Administrator (terima prompt UAC)"
-  $payload = "irm $base/install.ps1 | iex"
+if ($env:H4CK_SSH_CONFIG -and (Test-Path -LiteralPath $env:H4CK_SSH_CONFIG)) {
   try {
-    $proc = Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $payload) -Wait -PassThru
-    exit $proc.ExitCode
+    $cfg = Get-Content -LiteralPath $env:H4CK_SSH_CONFIG -Raw | ConvertFrom-Json
+    if ($cfg.user) { $User = $cfg.user }
+    if ($cfg.port) { $Port = [int]$cfg.port }
+    if ($cfg.password) { $script:Secret = $cfg.password }
+    if ($cfg.create_user -eq '1') { $CreateUser = $true }
+    if ($cfg.no_autostart -eq '1') { $NoAutostart = $true }
+    if ($cfg.relax_policy -eq '1') { $RelaxPasswordPolicy = $true }
   } catch {
-    Write-Host "Elevation dibatalkan atau gagal: $($_.Exception.Message)"
-    exit 1
-  } finally {
-    if (Test-Path $secretFile) { Remove-Item -LiteralPath $secretFile -Force -ErrorAction SilentlyContinue }
+    Write-Warning "Gagal membaca konfigurasi: $($_.Exception.Message)"
   }
 }
 
-Write-Step "Mengunduh skrip pemasangan dari $base"
-$setupCode = (Invoke-WebRequest -Uri "$base/scripts/ssh-setup.ps1" -UseBasicParsing).Content
+$env:H4CK_SSH_PASSWORD = $script:Secret
+$env:H4CK_SSH_PORT = "$Port"
+$env:H4CK_SSH_USER = $User
+$env:H4CK_SSH_CREATE_USER = if ($CreateUser) { '1' } else { '' }
+$env:H4CK_SSH_NO_AUTOSTART = if ($NoAutostart) { '1' } else { '' }
+$env:H4CK_SSH_RELAX_POLICY = if ($RelaxPasswordPolicy) { '1' } else { '' }
 
-try {
-  Invoke-Expression $setupCode
-  $code = $LASTEXITCODE
-} catch {
-  Write-Host "GAGAL: $($_.Exception.Message)"
-  $code = 1
-} finally {
-  if (Test-Path $secretFile) { Remove-Item -LiteralPath $secretFile -Force -ErrorAction SilentlyContinue }
-}
+if (-not (Is-System)) {
+  if (-not (Test-Admin)) {
+    Write-Host "Sesi ini bukan Administrator. Jalankan dari PowerShell sebagai Administrator."
+    exit 1
+  }
 
-if ($code -ne 0) {
-  Write-Host "Pemasangan gagal (kode $code)."
-  exit $code
+  Write-Step "Menjalankan lewat scheduled task sebagai SYSTEM (butuh untuk Windows Capability)"
+  $payload = @{
+    user         = $User
+    port         = $Port
+    password     = $script:Secret
+    create_user  = if ($CreateUser) { '1' } else { '' }
+    no_autostart = if ($NoAutostart) { '1' } else { '' }
+    relax_policy = if ($RelaxPasswordPolicy) { '1' } else { '' }
+  } | ConvertTo-Json
+  Set-Content -LiteralPath $cfgPath -Value $payload -Encoding UTF8
+
+  if (Test-Path $logPath) { Remove-Item -LiteralPath $logPath -Force -ErrorAction SilentlyContinue }
+
+  $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -Command \"`$env:H4CK_SSH_CONFIG='$cfgPath'; irm $base/install.ps1 | iex\""
+  $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+  $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 15) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+  Register-ScheduledTask -TaskName $taskName -Action $action -Principal $principal -Settings $settings -Force | Out-Null
+
+  try {
+    Start-ScheduledTask -TaskName $taskName
+    $deadline = (Get-Date).AddMinutes(15)
+    while ((Get-Date) -lt $deadline) {
+      Start-Sleep -Seconds 5
+      $info = Get-ScheduledTaskInfo -TaskName $taskName -ErrorAction SilentlyContinue
+      if ($info -and $info.LastRunTime -gt (Get-Date).AddMinutes(-20) -and $info.LastTaskResult -ne 267009 -and $info.LastTaskResult -ne 267011) {
+        break
+      }
+    }
+  } finally {
+    Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $cfgPath -Force -ErrorAction SilentlyContinue
+  }
+
+  if (Test-Path $logPath) {
+    Write-Host ''
+    Write-Host '--- log pemasangan (SYSTEM) ---'
+    Get-Content -LiteralPath $logPath | ForEach-Object { Write-Host $_ }
+  } else {
+    Write-Host "Tidak ada log pemasangan di $logPath"
+    exit 1
+  }
+
+  if (-not (Select-String -Path $logPath -Pattern 'HASIL: SUKSES' -Quiet -ErrorAction SilentlyContinue)) {
+    Write-Host 'Pemasangan tidak selesai normal.'
+    exit 1
+  }
+  $code = 0
+} else {
+  Write-Step "Menjalankan pemasangan sebagai SYSTEM"
+  $setupCode = (Invoke-WebRequest -Uri "$base/scripts/ssh-setup.ps1" -UseBasicParsing).Content
+  try {
+    Invoke-Expression $setupCode
+    $code = $LASTEXITCODE
+  } catch {
+    Write-Host "GAGAL: $($_.Exception.Message)"
+    $code = 1
+  }
 }
 
 $acct = if ($User) { $User } else { ([Security.Principal.WindowsIdentity]::GetCurrent().Name -split '\\')[-1] }
@@ -83,9 +134,9 @@ $ip = (Get-NetIPAddress -AddressFamily IPv4 -InterfaceIndex $idx -ErrorAction Si
   Where-Object { $_.IPAddress -notlike '169.254*' } | Select-Object -First 1).IPAddress
 if (-not $ip) { $ip = 'IP-PERANGKAT' }
 
-Write-Host ""
-Write-Host "=== SIAP ==="
+Write-Host ''
+Write-Host '=== SIAP ==='
 Write-Host "Perintah : ssh $acct@$ip -p $Port"
 Write-Host "Sandi    : $script:Secret"
-Write-Host "Catatan  : pakai -o StrictHostKeyChecking=accept-new saat pertama kali"
-exit 0
+Write-Host 'Catatan  : pakai -o StrictHostKeyChecking=accept-new saat pertama kali'
+exit $code

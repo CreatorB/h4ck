@@ -37,7 +37,7 @@ function Write-Step($message) { Write-Host "==> $message" }
 
 function Write-Log($message) {
   try {
-    Add-Content -LiteralPath (Join-Path $env:TEMP 'h4ck-install.log') -Value ("[{0}] {1}" -f (Get-Date -Format 'HH:mm:ss'), $message) -Encoding UTF8 -ErrorAction SilentlyContinue
+    Add-Content -LiteralPath 'C:\Windows\Temp\h4ck-ssh-install.log' -Value ("[{0}] {1}" -f (Get-Date -Format 'HH:mm:ss'), $message) -Encoding UTF8 -ErrorAction SilentlyContinue
   } catch {
   }
 }
@@ -360,12 +360,17 @@ try {
 
   Write-Host ""
   $ok = Show-Status
-  exit $(if ($ok) { 0 } else { 1 })
+  if ($ok) {
+    Write-Log 'HASIL: SUKSES'
+    exit 0
+  }
+  Write-Log 'HASIL: GAGAL (layanan tidak running)'
+  exit 1
 } catch {
   Write-Host "GAGAL: $($_.Exception.Message)"
   Write-Log "GAGAL: $($_.Exception.Message)"
+  Write-Log 'HASIL: GAGAL'
   exit 1
 } finally {
   Remove-PasswordFile
-  Write-Log "selesai"
 }
