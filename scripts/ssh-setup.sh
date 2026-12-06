@@ -12,7 +12,9 @@ ROOT_LOGIN=0
 AUTOSTART=1
 DRY_RUN=0
 STATUS_ONLY=0
+RELAX_POLICY=0
 OS=""
+PASSWORD_FILE=""
 
 usage() {
   cat <<EOF
@@ -21,14 +23,15 @@ Pemakaian: ssh-setup.sh [opsi]
 Pasang server SSH, aktifkan sekarang, dan daftarkan autostart setelah reboot.
 Windows, Linux, macOS, Android (Termux), dan iOS (jailbreak) didukung.
 
-  --user NAMA         akun login SSH (default: pengguna saat ini)
-  --port N            port SSH (default: 22; Termux 8022)
-  --password SANDI    sandi akun (default: H4CK_SSH_PASSWORD, lalu ${DEFAULT_PASSWORD})
-  --root-login        izinkan login root memakai sandi
-  --no-autostart      jangan daftarkan autostart saat boot
-  --dry-run           tampilkan rencana, jangan mengubah apa pun
-  --status            hanya tampilkan status
-  -h, --help          tampilkan bantuan ini
+  --user NAMA              akun login SSH (default: pengguna saat ini)
+  --port N                 port SSH 1-65535 (default: 22; Termux 8022)
+  --password SANDI         sandi akun (default: H4CK_SSH_PASSWORD, lalu ${DEFAULT_PASSWORD})
+  --root-login             izinkan login root memakai sandi
+  --no-autostart           jangan daftarkan autostart saat boot
+  --relax-password-policy  longgarkan kebijakan sandi Windows (butuh Administrator)
+  --dry-run                tampilkan rencana, jangan mengubah apa pun
+  --status                 hanya tampilkan status
+  -h, --help               tampilkan bantuan ini
 EOF
 }
 
@@ -36,6 +39,13 @@ say() { printf '%s\n' "$*"; }
 step() { printf '==> %s\n' "$*"; }
 warn() { printf 'PERINGATAN: %s\n' "$*" >&2; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+
+cleanup() {
+  if [ -n "$PASSWORD_FILE" ] && [ -f "$PASSWORD_FILE" ]; then
+    rm -f "$PASSWORD_FILE"
+  fi
+}
+trap cleanup EXIT
 
 plan() {
   if [ "$DRY_RUN" = 1 ]; then
@@ -53,6 +63,7 @@ parse_args() {
       --password) PASSWORD="${2:?--password butuh nilai}"; shift 2 ;;
       --root-login) ROOT_LOGIN=1; shift ;;
       --no-autostart) AUTOSTART=0; shift ;;
+      --relax-password-policy) RELAX_POLICY=1; shift ;;
       --dry-run) DRY_RUN=1; shift ;;
       --status) STATUS_ONLY=1; shift ;;
       -h|--help) usage; exit 0 ;;
@@ -61,17 +72,32 @@ parse_args() {
   done
 }
 
+validate_inputs() {
+  local nl
+  nl='
+'
+  case "$PORT" in
+    ''|*[!0-9]*) die "Port harus angka (contoh: 22)" ;;
+  esac
+  if [ "$PORT" -lt 1 ] || [ "$PORT" -gt 65535 ]; then
+    die "Port $PORT di luar rentang 1-65535"
+  fi
+  case "$USER_NAME" in
+    *[!A-Za-z0-9._-]*) die "Nama akun hanya boleh huruf, angka, titik, garis bawah, dan strip" ;;
+  esac
+  case "$PASSWORD" in
+    *"$nl"*) die "Sandi tidak boleh berisi baris baru" ;;
+  esac
+}
+
 is_ios() {
   [ -e /var/jb ] && return 0
   [ -d /Applications/Cydia.app ] && return 0
-  [ -d /private/var/lib/apt ] && return 0
   uname -a 2>/dev/null | grep -qiE 'iPhone|iPad|iPod' && return 0
   return 1
 }
 
 is_android() {
-  [ -n "${ANDROID_ROOT:-}" ] && return 0
-  [ -d /system/bin ] && return 0
   [ -d /data/data/com.termux/files/usr ] && return 0
   case "${PREFIX:-}" in *com.termux*) return 0 ;; esac
   return 1
@@ -113,17 +139,22 @@ resolve_port() {
 }
 
 as_root() {
+  local out
   if [ "$(id -u)" = 0 ]; then
     "$@"
-  elif command -v sudo >/dev/null 2>&1; then
-    if [ -t 0 ]; then
-      sudo "$@"
-    else
-      sudo -n "$@" || die "Butuh hak root. Jalankan ulang dengan sudo atau sebagai root."
-    fi
-  else
+    return 0
+  fi
+  if ! command -v sudo >/dev/null 2>&1; then
     die "Butuh hak root dan sudo tidak tersedia"
   fi
+  if [ -t 0 ]; then
+    sudo "$@"
+    return 0
+  fi
+  out="$(sudo -n "$@" 2>&1)" || {
+    printf '%s\n' "$out" >&2
+    die "Perintah gagal (butuh hak root): $*"
+  }
 }
 
 win_path() {
@@ -166,7 +197,7 @@ lan_ip() {
 }
 
 configure_unix_sshd() {
-  local cfg="$1" tmp new block
+  local cfg="$1" tmp new backup
   step "Mengatur $cfg"
   if [ "$DRY_RUN" = 1 ]; then
     printf '[dry-run] sisipkan blok terkelola ke %s\n' "$cfg"
@@ -176,12 +207,13 @@ configure_unix_sshd() {
   tmp="$(mktemp "${TMPDIR:-/tmp}/h4ck-sshd.XXXXXX")"
   new="$tmp.new"
   if [ -f "$cfg" ]; then
-    as_root cp "$cfg" "$cfg.bak-h4ck-$(date +%Y%m%d%H%M%S)"
-    grep -vE '^[[:space:]]*(Port|PasswordAuthentication|PubkeyAuthentication|PermitRootLogin)[[:space:]]' "$cfg" > "$tmp" || true
+    backup="$cfg.bak-h4ck-$(date +%Y%m%d%H%M%S)-$$"
+    as_root cp "$cfg" "$backup"
+    as_root chmod 600 "$backup"
+    grep -viE '^[[:space:]]*(Port|PasswordAuthentication|PubkeyAuthentication|PermitRootLogin)[[:space:]]' "$cfg" > "$tmp" || true
   else
     : > "$tmp"
   fi
-  block="$(mktemp "${TMPDIR:-/tmp}/h4ck-block.XXXXXX")"
   {
     printf '%s\n' '# BEGIN h4ck-ssh'
     printf 'Port %s\n' "$PORT"
@@ -189,11 +221,24 @@ configure_unix_sshd() {
     printf 'PubkeyAuthentication yes\n'
     printf 'PermitRootLogin %s\n' "$PERMIT_ROOT"
     printf '%s\n' '# END h4ck-ssh'
-  } > "$block"
-  cat "$block" "$tmp" > "$new"
-  as_root cp "$new" "$cfg"
+  } > "$new"
+  cat "$new" "$tmp" > "$cfg.new.$$"
+  as_root cp "$cfg.new.$$" "$cfg"
   as_root chmod 600 "$cfg"
-  rm -f "$tmp" "$new" "$block"
+  rm -f "$tmp" "$new" "$cfg.new.$$"
+}
+
+validate_sshd_config() {
+  local bin
+  for bin in /usr/sbin/sshd /usr/local/sbin/sshd "$(command -v sshd 2>/dev/null || true)"; do
+    [ -n "$bin" ] && [ -x "$bin" ] || continue
+    step "Validasi konfigurasi ($bin -t)"
+    if ! as_root "$bin" -t; then
+      die "Konfigurasi sshd tidak valid; lihat pesan di atas"
+    fi
+    return 0
+  done
+  warn "sshd tidak ditemukan untuk validasi konfigurasi; lanjutkan"
 }
 
 ensure_host_keys() {
@@ -207,7 +252,9 @@ set_unix_password() {
     printf '[dry-run] chpasswd untuk %s\n' "$USER_NAME"
     return 0
   fi
-  printf '%s:%s\n' "$USER_NAME" "$PASSWORD" | as_root chpasswd
+  if ! printf '%s:%s\n' "$USER_NAME" "$PASSWORD" | as_root chpasswd; then
+    die "Gagal menyandi akun $USER_NAME. Kebijakan sandi sistem bisa menolak nilai ini (Debian/Ubuntu minimal 8 karakter)."
+  fi
 }
 
 unix_service_name() {
@@ -228,12 +275,11 @@ enable_unix_service() {
   step "Menyalakan layanan $svc"
   if command -v systemctl >/dev/null 2>&1; then
     if [ "$AUTOSTART" = 1 ]; then
-      plan as_root systemctl enable --now "$svc"
-    else
-      plan as_root systemctl start "$svc"
+      plan as_root systemctl enable "$svc"
     fi
+    plan as_root systemctl restart "$svc"
   else
-    plan as_root service "$svc" start
+    plan as_root service "$svc" restart
     if [ "$AUTOSTART" = 1 ]; then
       plan as_root update-rc.d "$svc" defaults
     fi
@@ -243,46 +289,50 @@ enable_unix_service() {
 port_is_listening() {
   local p="$1"
   if command -v ss >/dev/null 2>&1; then
-    ss -ltn 2>/dev/null | grep -qE "[:.]$p[[:space:]]" && return 0
+    ss -ltn 2>/dev/null | grep -qE "[:.]${p}[[:space:]]" && return 0
   fi
   if command -v netstat >/dev/null 2>&1; then
-    netstat -ltn 2>/dev/null | grep -qE "[:.]$p[[:space:]]" && return 0
+    netstat -ltn 2>/dev/null | grep -qE "[:.]${p}[[:space:]]" && return 0
   fi
   return 1
 }
 
 setup_linux() {
-  local mgr pkgs
+  local mgr pkgs install_cmd
   if command -v apt-get >/dev/null 2>&1; then
-    mgr=apt-get; pkgs="openssh-server"
+    mgr=apt-get; pkgs="openssh-server"; install_cmd=(install -y)
   elif command -v dnf >/dev/null 2>&1; then
-    mgr=dnf; pkgs="openssh-server"
+    mgr=dnf; pkgs="openssh-server"; install_cmd=(install -y)
   elif command -v yum >/dev/null 2>&1; then
-    mgr=yum; pkgs="openssh-server"
+    mgr=yum; pkgs="openssh-server"; install_cmd=(install -y)
   elif command -v zypper >/dev/null 2>&1; then
-    mgr=zypper; pkgs="openssh"
+    mgr=zypper; pkgs="openssh"; install_cmd=(install -y)
   elif command -v pacman >/dev/null 2>&1; then
-    mgr=pacman; pkgs="openssh"
+    mgr=pacman; pkgs="openssh"; install_cmd=(-S --needed --noconfirm)
   elif command -v apk >/dev/null 2>&1; then
-    mgr=apk; pkgs="openssh"
+    mgr=apk; pkgs="openssh"; install_cmd=(add --no-cache)
   else
     die "Package manager tidak dikenali. Pasang openssh-server manual, lalu ulangi."
   fi
 
   step "Memasang server SSH ($mgr: $pkgs)"
   if [ "$DRY_RUN" = 1 ]; then
-    printf '[dry-run] %s install %s\n' "$mgr" "$pkgs"
+    printf '[dry-run] %s %s %s\n' "$mgr" "${install_cmd[*]}" "$pkgs"
   else
-    as_root "$mgr" install -y "$pkgs" || as_root "$mgr" install "$pkgs"
+    as_root "$mgr" "${install_cmd[@]}" "$pkgs"
   fi
 
   configure_unix_sshd /etc/ssh/sshd_config
+  validate_sshd_config
   ensure_host_keys
   set_unix_password
   enable_unix_service
 }
 
 setup_macos() {
+  configure_unix_sshd /etc/ssh/sshd_config
+  validate_sshd_config
+
   step "Mengaktifkan Remote Login (launchd com.openssh.sshd)"
   plan as_root systemsetup -setremotelogin on
 
@@ -290,11 +340,12 @@ setup_macos() {
   if [ "$DRY_RUN" = 1 ]; then
     printf '[dry-run] dscl . -passwd /Users/%s\n' "$USER_NAME"
   else
-    as_root dscl . -passwd "/Users/$USER_NAME" "$PASSWORD" \
-      || warn "Gagal menyandi akun lokal (akun dari Active Directory/Google?). Setel sandi lewat System Settings > Users & Groups."
+    warn "Di macOS, sandi terlihat singkat di daftar proses selama perintah berjalan."
+    if ! as_root dscl . -passwd "/Users/$USER_NAME" "$PASSWORD"; then
+      warn "Gagal menyandi akun lokal (akun dari Active Directory/Google?). Setel sandi lewat System Settings > Users & Groups."
+    fi
   fi
 
-  configure_unix_sshd /etc/ssh/sshd_config
   ensure_host_keys
 
   if [ "$AUTOSTART" = 1 ]; then
@@ -312,11 +363,11 @@ set_termux_password() {
     warn "Perintah passwd tidak ada. Pasang: pkg install shadow"
     return 0
   fi
-  if printf '%s\n%s\n' "$PASSWORD" "$PASSWORD" | passwd 2>/dev/null; then
-    say "Sandi akun Termux diperbarui."
-  else
-    warn "passwd butuh terminal interaktif: jalankan passwd, masukkan sandi, lalu ulangi --status."
+  if [ ! -t 0 ]; then
+    warn "passwd butuh terminal interaktif: jalankan passwd di Termux, masukkan sandi, lalu ulangi."
+    return 0
   fi
+  printf '%s\n%s\n' "$PASSWORD" "$PASSWORD" | passwd
 }
 
 setup_termux_boot() {
@@ -363,20 +414,24 @@ set_ios_password() {
     printf '[dry-run] passwd mobile\n'
     return 0
   fi
-  if printf '%s\n%s\n' "$PASSWORD" "$PASSWORD" | passwd mobile 2>/dev/null; then
-    say "Sandi akun mobile diperbarui."
-  else
+  if [ ! -t 0 ]; then
     warn "passwd butuh terminal interaktif: jalankan 'su' (sandi default alpine), lalu 'passwd mobile'."
+    return 0
   fi
+  printf '%s\n%s\n' "$PASSWORD" "$PASSWORD" | passwd mobile
 }
 
 setup_ios() {
   if [ -x /usr/sbin/sshd ]; then
     step "iOS jailbreak terdeteksi, OpenSSH sudah ada"
     configure_unix_sshd /etc/ssh/sshd_config
+    validate_sshd_config
     ensure_host_keys
     set_ios_password
-    step "Autostart: launchd menjalankan com.openssh.sshd saat boot"
+    step "Autostart: launchd menjalankan com.openssh.sshd saat boot (paket jailbreak)"
+    if [ "$DRY_RUN" = 0 ]; then
+      launchctl list 2>/dev/null | grep -q sshd || warn "Job launchd sshd belum terlihat; muat ulang perangkat."
+    fi
   else
     step "iOS tanpa jailbreak: tidak ada sshd yang bisa dipasang lewat skrip"
     cat <<'EOF'
@@ -390,27 +445,43 @@ EOF
   fi
 }
 
+write_password_file() {
+  PASSWORD_FILE="$(mktemp "${TMPDIR:-/tmp}/h4ck-pass.XXXXXX")"
+  chmod 600 "$PASSWORD_FILE"
+  printf '%s' "$PASSWORD" > "$PASSWORD_FILE"
+}
+
 setup_windows() {
   local ps="$SCRIPT_DIR/ssh-setup.ps1" psw
   [ -f "$ps" ] || die "Berkas $ps tidak ditemukan"
   psw="$(win_path "$ps")"
   local args=(-NoProfile -ExecutionPolicy Bypass -File "$psw" -Port "$PORT")
   [ -n "$USER_NAME" ] && args+=(-User "$USER_NAME")
-  [ -n "$PASSWORD" ] && args+=(-Password "$PASSWORD")
   [ "$ROOT_LOGIN" = 1 ] && args+=(-RootLogin)
   [ "$AUTOSTART" = 0 ] && args+=(-NoAutostart)
+  [ "$RELAX_POLICY" = 1 ] && args+=(-RelaxPasswordPolicy)
   [ "$DRY_RUN" = 1 ] && args+=(-DryRun)
   [ "$STATUS_ONLY" = 1 ] && args+=(-Status)
+  if [ "$STATUS_ONLY" = 0 ] && [ "$DRY_RUN" = 0 ]; then
+    write_password_file
+    args+=(-PasswordFile "$(win_path "$PASSWORD_FILE")")
+  fi
   powershell.exe "${args[@]}"
+  local rc=$?
+  cleanup
+  PASSWORD_FILE=""
+  return $rc
 }
 
 status_unix() {
-  local svc
+  local svc active
   svc="$(unix_service_name)"
   say "Sistem operasi : $OS"
   if command -v systemctl >/dev/null 2>&1; then
-    say "Layanan $svc    : $(systemctl is-active "$svc" 2>/dev/null || echo tidak diketahui) / autostart $(systemctl is-enabled "$svc" 2>/dev/null || echo tidak diketahui)"
+    active="$(systemctl is-active "$svc" 2>/dev/null || echo tidak diketahui)"
+    say "Layanan $svc    : $active / autostart $(systemctl is-enabled "$svc" 2>/dev/null || echo tidak diketahui)"
   else
+    active="tidak diketahui"
     say "Layanan $svc    : dicek manual (bukan systemd)"
   fi
   if port_is_listening "$PORT"; then
@@ -421,11 +492,14 @@ status_unix() {
   say "Konfigurasi    : $(grep -m1 '^PasswordAuthentication' /etc/ssh/sshd_config 2>/dev/null || echo tidak ditemukan)"
   say "IP lokal        : $(lan_ip)"
   say "Perintah        : ssh -p $PORT $USER_NAME@$(lan_ip)"
+  [ "$active" = active ] || return 1
 }
 
 status_android() {
+  local running="tidak berjalan"
+  pgrep -f 'sshd' >/dev/null 2>&1 && running="berjalan"
   say "Sistem operasi : Android (Termux)"
-  say "Proses sshd     : $(pgrep -f 'sshd' >/dev/null 2>&1 && echo berjalan || echo tidak berjalan)"
+  say "Proses sshd     : $running"
   if port_is_listening "$PORT"; then
     say "Port $PORT      : listening"
   else
@@ -434,12 +508,16 @@ status_android() {
   say "Autostart       : $([ -x "$HOME/.termux/boot/ssh-server" ] && echo 'skrip Termux:Boot ada' || echo 'belum diatur')"
   say "IP lokal        : $(lan_ip)"
   say "Perintah        : ssh -p $PORT $USER_NAME@$(lan_ip)"
+  [ "$running" = berjalan ] || return 1
 }
 
 status_ios() {
+  local running="tidak berjalan"
+  launchctl list 2>/dev/null | grep -q sshd && running="berjalan"
   say "Sistem operasi : iOS"
-  say "launchd sshd    : $(launchctl list 2>/dev/null | grep -q sshd && echo berjalan || echo tidak berjalan)"
+  say "launchd sshd    : $running"
   say "Perintah        : ssh -p $PORT mobile@$(lan_ip)"
+  [ "$running" = berjalan ] || return 1
 }
 
 status_windows() {
@@ -465,16 +543,18 @@ main() {
     return 0
   fi
 
-  say "Sistem operasi : $OS"
-  say "Akun           : $USER_NAME"
-  say "Port           : $PORT"
-  say "Sandi          : disembunyikan (panjang ${#PASSWORD} karakter)"
-  say
+  validate_inputs
 
   if [ "$OS" = windows ]; then
     setup_windows
     return 0
   fi
+
+  say "Sistem operasi : $OS"
+  say "Akun           : $USER_NAME"
+  say "Port           : $PORT"
+  say "Sandi          : disembunyikan (panjang ${#PASSWORD} karakter)"
+  say
 
   case "$OS" in
     linux) setup_linux ;;

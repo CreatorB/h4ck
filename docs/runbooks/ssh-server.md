@@ -23,7 +23,7 @@ Prosedur pasang, aktifkan, dan autostart server SSH di Windows, Linux, macOS, An
    ```bash
    bash scripts/ssh-setup.sh
    ```
-3. Cek status:
+3. Cek status (exit 0 = layanan aktif, exit 1 = layanan mati):
    ```bash
    bash scripts/ssh-status.sh
    ```
@@ -42,22 +42,26 @@ powershell -ExecutionPolicy Bypass -File scripts/ssh-setup.ps1
 Isi yang dikerjakan:
 
 1. `Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0` (lewati bila sudah ada).
-2. Blok terkelola ditulis ke `C:\ProgramData\ssh\sshd_config`, salinan lama diberi akhiran
-   `.bak-h4ck-<waktu>`.
-3. `ssh-keygen -A` membuat host key yang belum ada.
-4. `net user <akun> <sandi>` menyetel sandi akun Windows.
-5. Aturan firewall `OpenSSH-Server-In-TCP` dibuat atau diperbarui untuk port tujuan.
-6. `Set-Service sshd -StartupType Automatic` lalu `Start-Service sshd`.
+2. Blok terkelola ditulis ke `C:\ProgramData\ssh\sshd_config` (UTF-8 tanpa BOM), salinan
+   lama diberi akhiran `.bak-h4ck-<waktu>`.
+3. `ssh-keygen -A` membuat host key yang belum ada; `sshd.exe -t` memvalidasi konfigurasi.
+4. Sandi akun disetel dengan `Set-LocalUser`; kalau modul itu tidak tersedia (mis. Windows
+   Server), skrip jatuh ke `net user`. Kegagalan berujung error, bukan peringatan.
+5. Aturan firewall `OpenSSH-Server-In-TCP` dibuat atau diperbarui untuk port tujuan,
+   profil `Private`.
+6. `Set-Service sshd -StartupType Automatic` lalu `Restart-Service sshd` supaya konfigurasi
+   baru langsung berlaku.
 
 Catatan:
 
 - Skrip mem elevate sendiri lewat UAC: jalankan sekali, lalu terima prompt Windows.
-- `net user` ditolak bila kebijakan sandi lokal prohibits: gunakan `-RelaxPasswordPolicy`
-  (minimum panjang 1, kompleksitas 0) atau pilih sandi yang memenuhi kebijakan.
-- Akun Microsoft/Active Directory bisa menolak `net user`. Setel sandi lewat
+- `net user`/kebijakan sandi lokal bisa menolak sandi pendek (< 8 karakter) atau tanpa
+  variasi: pakai `-RelaxPasswordPolicy` (minimum panjang 1, kompleksitas 0) atau pilih
+  sandi yang comply.
+- Akun Microsoft/Active Directory bisa menolak penggantian sandi. Setel lewat
   Pengaturan Pengguna atau pakai akun lokal.
-- Setelah `Add-WindowsCapability`, `C:\ProgramData\ssh\sshd_config` dibuat otomatis;
-  skrip menulis blok terkelola di paling atas supaya nilainya yang dipakai OpenSSH.
+- Sandi tidak masuk argumen baris perintah: skrip menulisnya ke berkas sementara lalu
+  menghapusnya setelah dipakai.
 
 ## Linux
 
@@ -65,18 +69,21 @@ Catatan:
 sudo bash scripts/ssh-setup.sh
 ```
 
-1. Paket `openssh-server` (Debian/Ubuntu/Fedora/RHEL) atau `openssh` (Arch/SUSE/Alpine).
+1. Paket: `openssh-server` (Debian/Ubuntu/Fedora/RHEL) atau `openssh` (SUSE/Arch/Alpine).
+   Perintah pasang menyesuaikan manager: `apt-get/dnf/yum install -y`, `zypper install -y`,
+   `pacman -S --needed --noconfirm`, `apk add --no-cache`.
 2. Blok terkelola ditulis ke `/etc/ssh/sshd_config`, salinan lama diberi akhiran
-   `.bak-h4ck-<waktu>`.
-3. `chpasswd` menyetel sandi akun tujuan.
-4. `systemctl enable --now ssh` (Debian) atau `sshd` (Fedora/Arch).
+   `.bak-h4ck-<waktu>` dengan izin 600.
+3. `sshd -t` memvalidasi konfigurasi.
+4. `chpasswd` menyetel sandi akun tujuan. Kalau ditolak `pam_pwquality` (minimal 8
+   karakter), ganti sandi atau longgarkan `/etc/pam.d/common-password`.
+5. `systemctl enable` (autostart) lalu `systemctl restart` (konfigurasi baru berlaku).
 
 Masalah umum:
 
 - `ssh.service` vs `sshd.service`: skrip memilih nama layanan yang terdaftar di sistem.
-- `systemctl` tidak ada (init sysv): skrip memakai `service ssh start` dan
+- `systemctl` tidak ada (init sysv): skrip memakai `service ssh restart` dan
   `update-rc.d ssh defaults`.
-- `sshd` gagal start: cek `journalctl -u ssh -n 50` dan `sshd -t` untuk validasi konfigurasi.
 
 ## macOS
 
@@ -84,13 +91,14 @@ Masalah umum:
 sudo bash scripts/ssh-setup.sh
 ```
 
-1. `systemsetup -setremotelogin on` menyalakan Remote Login; launchd (`com.openssh.sshd`)
-   otomatis menjalankan `sshd` saat boot.
-2. `dscl . -passwd /Users/<akun> <sandi>` menyetel sandi akun lokal.
-3. Blok terkelola ditulis ke `/etc/ssh/sshd_config`.
+1. Blok terkelola ditulis ke `/etc/ssh/sshd_config`, lalu `sshd -t` memvalidasi.
+2. `systemsetup -setremotelogin on` menyalakan Remote Login; launchd (`com.openssh.sshd`)
+   otomatis menjalankan `sshd` saat boot dan per koneksi.
+3. `dscl . -passwd /Users/<akun> <sandi>` menyetel sandi akun lokal.
 
-Catatan: akun dari Active Directory atau Google Workspace tidak punya sandi lokal;
-atur lewat System Settings > Users & Groups.
+Catatan: urutan menulis config dulu, baru menyalakan Remote Login, supaya kebijakan baru
+berlaku sejak koneksi pertama. Akun dari Active Directory atau Google Workspace tidak punya
+sandi lokal; atur lewat System Settings > Users & Groups.
 
 ## Android (Termux)
 
@@ -99,8 +107,8 @@ bash scripts/ssh-setup.sh
 ```
 
 1. `pkg install openssh`.
-2. `passwd` menyetel sandi akun Termux. Bila `passwd` menolak input non-interaktif,
-   jalankan `passwd` manual lalu ulangi.
+2. `passwd` menyetel sandi akun Termux; perintah ini butuh terminal interaktif, jadi
+   jalankan manual bila skrip memperingatkan.
 3. `sshd -p 8022` menjalankan server. Port 22 butuh `su` (root), bukan opsi tanpa root.
 4. Autostart: skrip `~/.termux/boot/ssh-server` dibuat (chmod 700). Pasang aplikasi
    Termux:Boot, aktifkan boot script-nya, lalu nyalakan ulang perangkat.
@@ -124,9 +132,11 @@ lewat `/var/jb` atau `/Applications/Cydia.app`:
 |---|---|---|
 | `Permission denied` saat login | Sandi akun belum(disalah) setel | Jalankan `passwd` manual, cek `ssh -v` |
 | `Connection refused` | Layanan mati atau port beda | `bash scripts/ssh-status.sh`, cek port |
-| `Connection timed out` | Firewall memblokir | Buka port di firewall Windows; cek jaringan |
+| `Connection timed out` | Firewall memblokir | Buka port di firewall Windows (profil Private); cek jaringan |
 | SSH mati setelah reboot | Autostart tidak terdaftar | `systemctl enable ssh`, atau cek `~/.termux/boot/ssh-server` |
+| Port berubah tapi tidak bisa masuk | Firewall diarahkan ke port baru, sshd masih di port lama | `systemctl restart ssh` / `Restart-Service sshd` (sudah dilakukan skrip) |
 | Windows: `The password does not meet the password policy requirements` | Kebijakan sandi lokal | Jalankan ulang dengan `-RelaxPasswordPolicy` atau pakai sandi lain |
+| Debian/Ubuntu: `chpasswd` gagal | `pam_pwquality` minimal 8 karakter | Pakai sandi minimal 8 karakter atau longgarkan kebijakan PAM |
 | Termux: `passwd` gagal | Butuh terminal interaktif | Jalankan `passwd` manual di Termux |
 | `sshd` gagal start di Linux | Konfigurasi salah | `sshd -t` untuk validasi, `journalctl -u ssh -n 50` |
 
@@ -135,7 +145,7 @@ lewat `/var/jb` atau `/Applications/Cydia.app`:
 1. Prasyarat: akun punya hak admin/root, perangkat punya IP yang bisa dijangkau.
 2. `bash scripts/ssh-setup.sh --dry-run` → rencana sesuai platform dan port.
 3. `bash scripts/ssh-setup.sh` → tidak ada error; laporan "Layanan sshd: Running".
-4. `bash scripts/ssh-status.sh` → port listening, autostart aktif.
+4. `bash scripts/ssh-status.sh` → port listening, autostart aktif, exit code 0.
 5. Login dari mesin lain: `ssh -p <port> <akun>@<ip>` → masuk tanpa error.
 6. Nyalakan ulang perangkat, tunggu 1 menit, ulangi langkah 5 → masih bisa masuk.
-7. Cek `sshd_config`: blok `h4ck-ssh` ada, `PasswordAuthentication yes`.
+7. Cek `sshd_config`: blok `h4ck-ssh` ada di paling atas, `PasswordAuthentication yes`.
