@@ -13,7 +13,20 @@ param(
 
 $ErrorActionPreference = 'Stop'
 if ($env:H4CK_SSH_BRANCH) { $Branch = $env:H4CK_SSH_BRANCH }
-$base = "https://raw.githubusercontent.com/CreatorB/h4ck/$Branch/ssh"
+
+function Get-CurrentSha {
+  param([string]$Ref)
+  try {
+    $api = "https://api.github.com/repos/CreatorB/h4ck/commits/$Ref"
+    $r = Invoke-RestMethod -Uri $api -Headers @{ 'User-Agent' = 'h4ck-ssh-installer' } -TimeoutSec 20
+    if ($r.sha) { return $r.sha }
+  } catch {
+  }
+  return $Ref
+}
+
+$Ref = Get-CurrentSha -Ref $Branch
+$base = "https://raw.githubusercontent.com/CreatorB/h4ck/$Ref/ssh"
 $defaultPassword = "12345678"
 $logPath = 'C:\Windows\Temp\h4ck-ssh-install.log'
 $cfgPath = 'C:\Windows\Temp\h4ck-ssh-config.json'
@@ -54,12 +67,15 @@ if ($env:H4CK_SSH_CONFIG -and (Test-Path -LiteralPath $env:H4CK_SSH_CONFIG)) {
     if ($cfg.no_autostart -eq '1') { $NoAutostart = $true }
     if ($cfg.relax_policy -eq '1') { $RelaxPasswordPolicy = $true }
     if ($cfg.branch) { $Branch = $cfg.branch }
+    if ($cfg.ref) { $Ref = $cfg.ref }
     if ($cfg.pubkey) { $PubKey = $cfg.pubkey }
     if ($cfg.pubkey_url) { $PubKeyUrl = $cfg.pubkey_url }
   } catch {
     Write-Warning "Gagal membaca konfigurasi: $($_.Exception.Message)"
   }
 }
+
+$base = "https://raw.githubusercontent.com/CreatorB/h4ck/$Ref/ssh"
 
 if (-not $PubKey -and $env:H4CK_SSH_PUBKEY) { $PubKey = $env:H4CK_SSH_PUBKEY }
 if (-not $PubKeyUrl -and $env:H4CK_SSH_PUBKEY_URL) { $PubKeyUrl = $env:H4CK_SSH_PUBKEY_URL }
@@ -92,6 +108,7 @@ if (-not (Is-System)) {
     no_autostart = if ($NoAutostart) { '1' } else { '' }
     relax_policy = if ($RelaxPasswordPolicy) { '1' } else { '' }
     branch       = $Branch
+    ref          = $Ref
     pubkey       = $PubKey
     pubkey_url   = $PubKeyUrl
   } | ConvertTo-Json
@@ -99,7 +116,7 @@ if (-not (Is-System)) {
 
   if (Test-Path $logPath) { Remove-Item -LiteralPath $logPath -Force -ErrorAction SilentlyContinue }
 
-  $inner = "`$env:H4CK_SSH_CONFIG='$cfgPath'; irm $base/install.ps1?v=`$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) | iex"
+  $inner = "`$env:H4CK_SSH_CONFIG='$cfgPath'; irm $base/install.ps1 | iex"
   $argument = '-NoProfile -ExecutionPolicy Bypass -Command "' + $inner + '"'
   $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $argument
   $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
