@@ -117,7 +117,7 @@ if (-not (Is-System)) {
   $code = 0
 } else {
   Write-Step "Menjalankan pemasangan sebagai SYSTEM"
-  $setupCode = (Invoke-WebRequest -Uri "$base/scripts/ssh-setup.ps1" -UseBasicParsing).Content
+  $setupCode = (Invoke-WebRequest -Uri "$base/scripts/ssh-setup.ps1?v=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())" -UseBasicParsing).Content
   try {
     Invoke-Expression $setupCode
     $code = $LASTEXITCODE
