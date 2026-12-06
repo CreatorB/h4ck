@@ -2,7 +2,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DEFAULT_PASSWORD="1345121"
+DEFAULT_PASSWORD="12345678"
 PASSWORD_AUTH="yes"
 PERMIT_ROOT="no"
 PASSWORD=""

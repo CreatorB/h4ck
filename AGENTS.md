@@ -1,7 +1,6 @@
 # h4ck
 
-Skrip pemasangan server SSH lintas platform (Windows, Linux, macOS, Android/Termux, iOS):
-pasang, aktifkan seketika, setel sandi akun, dan daftarkan autostart setelah reboot.
+Kumpulan tool akses perangkat jarak jauh. Saat ini baru satu tool: **SSH** (folder `ssh/`).
 Repo publik; dipakai sendiri, bukan library orang lain.
 
 Bagian dari workspace `../../`. **Aturan wajib, standar hasil, dan alur kerja ada di
@@ -12,23 +11,29 @@ Status, task, laporan, dan rahasia aplikasi ini dicatat di `../../work/`, bukan 
 
 | Path | Isi |
 |---|---|
-| `scripts/ssh-setup.sh` | Entry point lintas platform (bash). Windows mendelegasikan ke `ssh-setup.ps1`. |
-| `scripts/ssh-setup.ps1` | Implementasi Windows: Windows Capability, `sshd_config`, `net user`, firewall, service. |
-| `scripts/ssh-status.sh` | Cek layanan, port, firewall, autostart. |
-| `docs/runbooks/ssh-server.md` | Prosedur per platform, pemecahan masalah, checklist QA. |
-| `README.md` | Ringkasan pakai cepat dan catatan keamanan. |
+| `README.md` | Indeks tool + installer sekali jalan per tool. |
+| `ssh/` | Tool SSH: bootstrap, skrip pemasangan, runbook. |
+| `ssh/install.ps1` | Bootstrap Windows: unduh dari raw URL GitHub, elevate, jalankan, cetak perintah login. |
+| `ssh/install.sh` | Bootstrap Linux/macOS: unduh dari raw URL GitHub, jalankan dengan sudo. |
+| `ssh/scripts/ssh-setup.sh` | Entry point lintas platform (bash). Windows mendelegasikan ke `ssh-setup.ps1`. |
+| `ssh/scripts/ssh-setup.ps1` | Implementasi Windows: Windows Capability, `sshd_config`, `Set-LocalUser`, firewall, service. |
+| `ssh/scripts/ssh-status.sh` | Cek layanan, port, firewall, autostart. |
+| `ssh/docs/runbooks/ssh-server.md` | Prosedur per platform, pemecahan masalah, checklist QA. |
 
 ## Perintah
 
 ```bash
 # uji rencana tanpa mengubah apa pun:
-bash scripts/ssh-setup.sh --dry-run
+bash ssh/scripts/ssh-setup.sh --dry-run
 # pasang (butuh admin/root):
-bash scripts/ssh-setup.sh
+bash ssh/scripts/ssh-setup.sh
 # cek status:
-bash scripts/ssh-status.sh
+bash ssh/scripts/ssh-status.sh
 # windows native (PowerShell sebagai Administrator):
-powershell -ExecutionPolicy Bypass -File scripts/ssh-setup.ps1
+powershell -ExecutionPolicy Bypass -File ssh/scripts/ssh-setup.ps1
+# installer sekali jalan dari URL GitHub:
+# irm https://raw.githubusercontent.com/CreatorB/h4ck/main/ssh/install.ps1 | iex
+# curl -fsSL https://raw.githubusercontent.com/CreatorB/h4ck/main/ssh/install.sh | bash
 ```
 
 ## Jebakan
