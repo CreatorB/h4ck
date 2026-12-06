@@ -50,6 +50,7 @@ if ($env:H4CK_SSH_CONFIG -and (Test-Path -LiteralPath $env:H4CK_SSH_CONFIG)) {
     if ($cfg.create_user -eq '1') { $CreateUser = $true }
     if ($cfg.no_autostart -eq '1') { $NoAutostart = $true }
     if ($cfg.relax_policy -eq '1') { $RelaxPasswordPolicy = $true }
+    if ($cfg.branch) { $Branch = $cfg.branch }
   } catch {
     Write-Warning "Gagal membaca konfigurasi: $($_.Exception.Message)"
   }
@@ -76,12 +77,15 @@ if (-not (Is-System)) {
     create_user  = if ($CreateUser) { '1' } else { '' }
     no_autostart = if ($NoAutostart) { '1' } else { '' }
     relax_policy = if ($RelaxPasswordPolicy) { '1' } else { '' }
+    branch       = $Branch
   } | ConvertTo-Json
   Set-Content -LiteralPath $cfgPath -Value $payload -Encoding UTF8
 
   if (Test-Path $logPath) { Remove-Item -LiteralPath $logPath -Force -ErrorAction SilentlyContinue }
 
-  $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -Command \"`$env:H4CK_SSH_CONFIG='$cfgPath'; irm $base/install.ps1 | iex\""
+  $inner = "`$env:H4CK_SSH_CONFIG='$cfgPath'; irm $base/install.ps1?v=`$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) | iex"
+  $argument = '-NoProfile -ExecutionPolicy Bypass -Command "' + $inner + '"'
+  $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $argument
   $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
   $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 15) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
   Register-ScheduledTask -TaskName $taskName -Action $action -Principal $principal -Settings $settings -Force | Out-Null
