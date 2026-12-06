@@ -1,0 +1,8 @@
+*.log
+*.bak-h4ck-*
+work/secrets/*
+!work/secrets/README.md
+!work/secrets/*.example
+.env
+.env.*
+!.env.example
