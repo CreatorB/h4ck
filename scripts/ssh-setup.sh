@@ -15,6 +15,7 @@ STATUS_ONLY=0
 RELAX_POLICY=0
 OS=""
 PASSWORD_FILE=""
+TMP_FILES=""
 
 usage() {
   cat <<EOF
@@ -41,9 +42,13 @@ warn() { printf 'PERINGATAN: %s\n' "$*" >&2; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
 cleanup() {
+  local f
   if [ -n "$PASSWORD_FILE" ] && [ -f "$PASSWORD_FILE" ]; then
     rm -f "$PASSWORD_FILE"
   fi
+  for f in $TMP_FILES; do
+    rm -f "$f"
+  done
 }
 trap cleanup EXIT
 
@@ -72,10 +77,7 @@ parse_args() {
   done
 }
 
-validate_inputs() {
-  local nl
-  nl='
-'
+validate_target() {
   case "$PORT" in
     ''|*[!0-9]*) die "Port harus angka (contoh: 22)" ;;
   esac
@@ -85,6 +87,12 @@ validate_inputs() {
   case "$USER_NAME" in
     *[!A-Za-z0-9._-]*) die "Nama akun hanya boleh huruf, angka, titik, garis bawah, dan strip" ;;
   esac
+}
+
+validate_password() {
+  local nl
+  nl='
+'
   case "$PASSWORD" in
     *"$nl"*) die "Sandi tidak boleh berisi baris baru" ;;
   esac
@@ -127,6 +135,16 @@ resolve_password() {
     return 0
   fi
   if [ -f "$HOME/.config/h4ck/ssh-password" ]; then
+    if command -v stat >/dev/null 2>&1; then
+      perms="$(stat -c '%a' "$HOME/.config/h4ck/ssh-password" 2>/dev/null || echo '')"
+      if [ -n "$perms" ]; then
+        group_bit="${perms: -2:1}"
+        other_bit="${perms: -1:1}"
+        if [ "$group_bit" != "0" ] || [ "$other_bit" != "0" ]; then
+          warn "Izin $HOME/.config/h4ck/ssh-password ($perms) terlalu longgar; perbaiki: chmod 600"
+        fi
+      fi
+    fi
     PASSWORD="$(head -n1 "$HOME/.config/h4ck/ssh-password")"
     [ -n "$PASSWORD" ] && return 0
   fi
@@ -142,14 +160,14 @@ as_root() {
   local out
   if [ "$(id -u)" = 0 ]; then
     "$@"
-    return 0
+    return $?
   fi
   if ! command -v sudo >/dev/null 2>&1; then
     die "Butuh hak root dan sudo tidak tersedia"
   fi
   if [ -t 0 ]; then
     sudo "$@"
-    return 0
+    return $?
   fi
   out="$(sudo -n "$@" 2>&1)" || {
     printf '%s\n' "$out" >&2
@@ -206,6 +224,7 @@ configure_unix_sshd() {
   fi
   tmp="$(mktemp "${TMPDIR:-/tmp}/h4ck-sshd.XXXXXX")"
   new="$tmp.new"
+  TMP_FILES="$TMP_FILES $tmp $new"
   if [ -f "$cfg" ]; then
     backup="$cfg.bak-h4ck-$(date +%Y%m%d%H%M%S)-$$"
     as_root cp "$cfg" "$backup"
@@ -221,11 +240,11 @@ configure_unix_sshd() {
     printf 'PubkeyAuthentication yes\n'
     printf 'PermitRootLogin %s\n' "$PERMIT_ROOT"
     printf '%s\n' '# END h4ck-ssh'
+    cat "$tmp"
   } > "$new"
-  cat "$new" "$tmp" > "$cfg.new.$$"
-  as_root cp "$cfg.new.$$" "$cfg"
+  as_root cp "$new" "$cfg"
   as_root chmod 600 "$cfg"
-  rm -f "$tmp" "$new" "$cfg.new.$$"
+  rm -f "$tmp" "$new"
 }
 
 validate_sshd_config() {
@@ -281,7 +300,11 @@ enable_unix_service() {
   else
     plan as_root service "$svc" restart
     if [ "$AUTOSTART" = 1 ]; then
-      plan as_root update-rc.d "$svc" defaults
+      if command -v rc-update >/dev/null 2>&1; then
+        plan as_root rc-update add "$svc" default
+      else
+        plan as_root update-rc.d "$svc" defaults
+      fi
     fi
   fi
 }
@@ -323,8 +346,8 @@ setup_linux() {
   fi
 
   configure_unix_sshd /etc/ssh/sshd_config
-  validate_sshd_config
   ensure_host_keys
+  validate_sshd_config
   set_unix_password
   enable_unix_service
 }
@@ -335,6 +358,9 @@ setup_macos() {
 
   step "Mengaktifkan Remote Login (launchd com.openssh.sshd)"
   plan as_root systemsetup -setremotelogin on
+  if [ "$DRY_RUN" = 0 ]; then
+    as_root launchctl kickstart -k system/com.openssh.sshd >/dev/null 2>&1 || true
+  fi
 
   step "Menyandi akun lokal $USER_NAME"
   if [ "$DRY_RUN" = 1 ]; then
@@ -425,8 +451,8 @@ setup_ios() {
   if [ -x /usr/sbin/sshd ]; then
     step "iOS jailbreak terdeteksi, OpenSSH sudah ada"
     configure_unix_sshd /etc/ssh/sshd_config
-    validate_sshd_config
     ensure_host_keys
+    validate_sshd_config
     set_ios_password
     step "Autostart: launchd menjalankan com.openssh.sshd saat boot (paket jailbreak)"
     if [ "$DRY_RUN" = 0 ]; then
@@ -532,6 +558,8 @@ main() {
   resolve_port
   [ "$ROOT_LOGIN" = 1 ] && PERMIT_ROOT="yes"
 
+  validate_target
+
   if [ "$STATUS_ONLY" = 1 ]; then
     local rc=0
     case "$OS" in
@@ -544,7 +572,7 @@ main() {
     return $rc
   fi
 
-  validate_inputs
+  validate_password
 
   if [ "$OS" = windows ]; then
     setup_windows

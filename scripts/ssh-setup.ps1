@@ -39,7 +39,10 @@ function Read-Password {
 }
 
 function Remove-PasswordFile {
-  if ($PasswordFile -and (Test-Path -LiteralPath $PasswordFile)) {
+  if (-not $PasswordFile) { return }
+  $leaf = Split-Path -Leaf $PasswordFile
+  if ($leaf -notlike 'h4ck-pass.*') { return }
+  if (Test-Path -LiteralPath $PasswordFile) {
     Remove-Item -LiteralPath $PasswordFile -Force -ErrorAction SilentlyContinue
   }
 }
@@ -132,14 +135,18 @@ if ($Status) {
 $target = if ($User) { $User } else { ([Security.Principal.WindowsIdentity]::GetCurrent().Name -split '\\')[-1] }
 $permitRoot = if ($RootLogin) { 'yes' } else { 'no' }
 
+$passwordSource = if ($PasswordFile) { 'berkas sementara' } elseif ($env:H4CK_SSH_PASSWORD) { 'variabel lingkungan' } else { 'tidak diisi' }
 Write-Host "Sistem operasi : Windows"
 Write-Host "Akun           : $target"
 Write-Host "Port           : $Port"
-Write-Host "Sandi          : disembunyikan (dibaca dari berkas sementara)"
+Write-Host "Sandi          : disembunyikan (sumber: $passwordSource)"
 Write-Host ""
 
 try {
   $script:Password = Read-Password
+  if ((-not $DryRun) -and (-not $script:Password)) {
+    throw "Sandi kosong. Berikan --password, variabel H4CK_SSH_PASSWORD, atau berkas sandi."
+  }
 
   Write-Step "Memasang OpenSSH Server (Windows Capability)"
   if ($DryRun) {
@@ -254,7 +261,7 @@ try {
     $rule = Get-NetFirewallRule -Name $ruleName -ErrorAction SilentlyContinue
     if ($rule) {
       $rule | Get-NetFirewallPortFilter -ErrorAction SilentlyContinue | Set-NetFirewallPortFilter -Protocol TCP -LocalPort $Port
-      $rule | Set-NetFirewallRule -Enabled True -Direction Inbound -Action Allow
+      $rule | Set-NetFirewallRule -Enabled True -Direction Inbound -Action Allow -Profile Private
     } else {
       New-NetFirewallRule -Name $ruleName -DisplayName 'OpenSSH Server (sshd)' -Enabled True -Direction Inbound -Protocol TCP -Action Allow -LocalPort $Port -Profile Private | Out-Null
     }
