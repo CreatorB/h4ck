@@ -373,8 +373,6 @@ setup_macos() {
     fi
   fi
 
-  ensure_host_keys
-
   if [ "$AUTOSTART" = 1 ]; then
     step "Autostart: Remote Login tersimpan di launchd, sshd otomatis jalan saat boot"
   fi
