@@ -108,6 +108,52 @@ function New-Account {
   throw ("Gagal membuat akun $Name. " + ($errors -join ' | '))
 }
 
+function Get-PublicKeyText {
+  if ($env:H4CK_SSH_PUBKEY_URL) {
+    $u = $env:H4CK_SSH_PUBKEY_URL
+    return (Invoke-WebRequest -Uri $u -UseBasicParsing -TimeoutSec 30).Content.Trim()
+  }
+  if ($env:H4CK_SSH_PUBKEY) {
+    return ($env:H4CK_SSH_PUBKEY -replace "[\r\n]+$", '').Trim()
+  }
+  return ''
+}
+
+function Install-PublicKey {
+  param([string]$Name, [string]$KeyText)
+  if (-not $KeyText) { return '' }
+  $key = ($KeyText -replace "[\r\n]+$", '').Trim()
+  if ($key -notmatch '^(ssh-|ecdsa-|sk-)') {
+    throw "Format public key tidak dikenali: $key"
+  }
+  $isAdmin = [bool](Get-LocalGroupMember -Group 'Administrators' -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -match "\\$Name$" })
+  if ($isAdmin) {
+    $path = 'C:\ProgramData\ssh\administrators_authorized_keys'
+    $lines = @()
+    if (Test-Path $path) { $lines = @(Get-Content -LiteralPath $path -ErrorAction SilentlyContinue) }
+    if ($lines -notcontains $key) { $lines += $key }
+    Set-Content -LiteralPath $path -Value $lines -Encoding ASCII
+    & icacls $path /inheritance:r /grant '*S-1-5-32-544:F' /grant '*S-1-5-18:F' | Out-Null
+    Write-Host "Public key ditulis ke $path (ACL ketat: Administrators + SYSTEM)."
+    return $path
+  }
+  $profile = (Get-CimInstance Win32_UserProfile -ErrorAction SilentlyContinue |
+    Where-Object { $_.LocalPath -like "*\$Name" } | Select-Object -First 1).LocalPath
+  if (-not $profile) { $profile = "C:\Users\$Name" }
+  $dir = Join-Path $profile '.ssh'
+  New-Item -ItemType Directory -Path $dir -Force | Out-Null
+  $path = Join-Path $dir 'authorized_keys'
+  $lines = @()
+  if (Test-Path $path) { $lines = @(Get-Content -LiteralPath $path -ErrorAction SilentlyContinue) }
+  if ($lines -notcontains $key) { $lines += $key }
+  Set-Content -LiteralPath $path -Value $lines -Encoding ASCII
+  & icacls $dir /inheritance:r /grant '*S-1-5-32-544:F' /grant '*S-1-5-18:F' | Out-Null
+  & icacls $path /inheritance:r /grant '*S-1-5-32-544:F' /grant '*S-1-5-18:F' | Out-Null
+  Write-Host "Public key ditulis ke $path."
+  return $path
+}
+
 function Remove-PasswordFile {
   if (-not $PasswordFile) { return }
   $leaf = Split-Path -Leaf $PasswordFile
@@ -325,6 +371,12 @@ try {
     $how = Set-AccountPassword -Name $target -Plain $script:Password
     Write-Host "Sandi akun $target disetel ($how)."
     Write-Log "sandi $target disetel via $how"
+    try {
+      $pubkeyPath = Install-PublicKey -Name $target -KeyText (Get-PublicKeyText)
+      if ($pubkeyPath) { Write-Log "public key -> $pubkeyPath" }
+    } catch {
+      Write-Warning "Gagal memasang public key: $($_.Exception.Message)"
+    }
   }
 
   Write-Step "Meneruskan port $Port lewat firewall"

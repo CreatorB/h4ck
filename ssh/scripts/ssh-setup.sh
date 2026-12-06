@@ -14,6 +14,8 @@ DRY_RUN=0
 STATUS_ONLY=0
 RELAX_POLICY=0
 CREATE_USER=0
+PUBKEY=""
+PUBKEY_URL=
 OS=""
 PASSWORD_FILE=""
 TMP_FILES=""
@@ -31,6 +33,7 @@ Windows, Linux, macOS, Android (Termux), dan iOS (jailbreak) didukung.
   --root-login             izinkan login root memakai sandi
   --no-autostart           jangan daftarkan autostart saat boot
   --create-user            buat akun lokal kalau belum ada (dipakai bila akun utama adalah akun Microsoft)
+  --pubkey                 public key operator (isi inline, path file, atau URL lewat --pubkey-url)
   --relax-password-policy  longgarkan kebijakan sandi Windows (butuh Administrator)
   --dry-run                tampilkan rencana, jangan mengubah apa pun
   --status                 hanya tampilkan status
@@ -71,6 +74,8 @@ parse_args() {
       --root-login) ROOT_LOGIN=1; shift ;;
       --no-autostart) AUTOSTART=0; shift ;;
       --create-user) CREATE_USER=1; shift ;;
+      --pubkey) PUBKEY="${2:?--pubkey butuh nilai}"; shift 2 ;;
+      --pubkey-url) PUBKEY_URL="${2:?--pubkey-url butuh nilai}"; shift 2 ;;
       --relax-password-policy) RELAX_POLICY=1; shift ;;
       --dry-run) DRY_RUN=1; shift ;;
       --status) STATUS_ONLY=1; shift ;;
@@ -268,6 +273,37 @@ ensure_host_keys() {
   plan as_root ssh-keygen -A
 }
 
+resolve_pubkey() {
+  [ -n "$PUBKEY_URL" ] && PUBKEY="$(curl -fsSL "$PUBKEY_URL" 2>/dev/null || wget -qO- "$PUBKEY_URL" 2>/dev/null)" && return 0
+  [ -z "$PUBKEY" ] && return 0
+  case "$PUBKEY" in
+    ssh-*|ecdsa-*|sk-*) return 0 ;;
+    *)
+      if [ -f "$PUBKEY" ]; then
+        PUBKEY="$(head -n 1 "$PUBKEY")"
+      else
+        die "Public key tidak valid: bukan inline, bukan path file"
+      fi
+      ;;
+  esac
+}
+
+install_pubkey() {
+  [ -n "$PUBKEY" ] || return 0
+  local home dir
+  home="$(getent passwd "$USER_NAME" 2>/dev/null | cut -d: -f6)"
+  [ -n "$home" ] || home="/home/$USER_NAME"
+  dir="$home/.ssh"
+  mkdir -p "$dir"
+  chmod 700 "$dir"
+  touch "$dir/authorized_keys"
+  grep -qxF "$PUBKEY" "$dir/authorized_keys" 2>/dev/null || printf '%s
+' "$PUBKEY" >> "$dir/authorized_keys"
+  chown -R "$USER_NAME" "$dir" 2>/dev/null || true
+  chmod 600 "$dir/authorized_keys"
+  step "Public key operator dipasang di $dir/authorized_keys"
+}
+
 ensure_unix_user() {
   if id "$USER_NAME" >/dev/null 2>&1; then
     return 0
@@ -374,6 +410,8 @@ setup_linux() {
   validate_sshd_config
   ensure_unix_user
   set_unix_password
+  resolve_pubkey
+  install_pubkey
   enable_unix_service
 }
 

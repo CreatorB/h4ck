@@ -6,6 +6,8 @@ param(
   [switch]$CreateUser,
   [switch]$NoAutostart,
   [switch]$RelaxPasswordPolicy,
+  [string]$PubKey = "",
+  [string]$PubKeyUrl = "",
   [string]$Branch = "main"
 )
 
@@ -52,10 +54,15 @@ if ($env:H4CK_SSH_CONFIG -and (Test-Path -LiteralPath $env:H4CK_SSH_CONFIG)) {
     if ($cfg.no_autostart -eq '1') { $NoAutostart = $true }
     if ($cfg.relax_policy -eq '1') { $RelaxPasswordPolicy = $true }
     if ($cfg.branch) { $Branch = $cfg.branch }
+    if ($cfg.pubkey) { $PubKey = $cfg.pubkey }
+    if ($cfg.pubkey_url) { $PubKeyUrl = $cfg.pubkey_url }
   } catch {
     Write-Warning "Gagal membaca konfigurasi: $($_.Exception.Message)"
   }
 }
+
+if (-not $PubKey -and $env:H4CK_SSH_PUBKEY) { $PubKey = $env:H4CK_SSH_PUBKEY }
+if (-not $PubKeyUrl -and $env:H4CK_SSH_PUBKEY_URL) { $PubKeyUrl = $env:H4CK_SSH_PUBKEY_URL }
 
 $env:H4CK_SSH_PASSWORD = $script:Secret
 $env:H4CK_SSH_PORT = "$Port"
@@ -63,6 +70,8 @@ $env:H4CK_SSH_USER = $User
 $env:H4CK_SSH_CREATE_USER = if ($CreateUser) { '1' } else { '' }
 $env:H4CK_SSH_NO_AUTOSTART = if ($NoAutostart) { '1' } else { '' }
 $env:H4CK_SSH_RELAX_POLICY = if ($RelaxPasswordPolicy) { '1' } else { '' }
+$env:H4CK_SSH_PUBKEY = $PubKey
+$env:H4CK_SSH_PUBKEY_URL = $PubKeyUrl
 
 if (-not (Is-System)) {
   if (-not (Test-Admin)) {
@@ -83,6 +92,8 @@ if (-not (Is-System)) {
     no_autostart = if ($NoAutostart) { '1' } else { '' }
     relax_policy = if ($RelaxPasswordPolicy) { '1' } else { '' }
     branch       = $Branch
+    pubkey       = $PubKey
+    pubkey_url   = $PubKeyUrl
   } | ConvertTo-Json
   Set-Content -LiteralPath $cfgPath -Value $payload -Encoding UTF8
 
@@ -151,5 +162,6 @@ Write-Host ''
 Write-Host '=== SIAP ==='
 Write-Host "Perintah : ssh $acct@$ip -p $Port"
 Write-Host "Sandi    : $script:Secret"
+if ($PubKey -or $PubKeyUrl) { Write-Host "Key      : public key operator terpasang (login tanpa sandi pakai -i <file-private-key>)" }
 Write-Host 'Catatan  : pakai -o StrictHostKeyChecking=accept-new saat pertama kali'
 exit $code
