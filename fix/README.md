@@ -31,14 +31,32 @@ curl -fsSL https://raw.githubusercontent.com/CreatorB/h4ck/main/fix/smb.sh | bas
 
 1. Mengizinkan akses guest tanpa kredensial:
    `HKLM\SYSTEM\CurrentControlSet\Services\LanmanWorkstation\Parameters\AllowInsecureGuestAccess = 1`.
-2. Mematikan kewajiban tanda tangan SMB di sisi klien:
+2. Mengizinkan logon guest tanpa kredensial di sisi klien:
+   `HKLM\SOFTWARE\Policies\Microsoft\Windows NT\System\EnableInsecureGuestLogons = 1`,
+   nilai lokal `LanmanWorkstation\Parameters\EnableInsecureGuestLogons = 1`, dan
+   `Set-SmbClientConfiguration -EnableInsecureGuestLogons $true`.
+3. Mematikan kewajiban tanda tangan SMB di sisi klien:
    `Set-SmbClientConfiguration -RequireSecuritySignature $false -EnableSecuritySignature $false`.
-3. Reset Winsock (`netsh winsock reset`).
-4. Reset stack TCP/IP (`netsh int ip reset`).
-5. Membersihkan cache DNS (`ipconfig /flushdns`).
-6. Mengecek hasilnya dan mencetak ringkasan.
+4. Reset Winsock (`netsh winsock reset`).
+5. Reset stack TCP/IP (`netsh int ip reset`).
+6. Membersihkan cache DNS (`ipconfig /flushdns`).
+7. Mengecek hasilnya dan mencetak ringkasan.
 
-Langkah 3 sampai 5 membuat Windows perlu restart agar berlaku penuh.
+Langkah 4 sampai 6 membuat Windows perlu restart agar berlaku penuh.
+
+## Dua sisi harus diperbaiki
+
+Akses `\\server\share` tanpa kredensial ditolak di dua tempat terpisah. Kalau hanya satu
+sisi diperbaiki, PC klien tetap gagal dengan pesan
+`You can't access this shared folder because your organization's security policies block
+unauthenticated guest access`.
+
+| Sisi | Yang harus ada |
+|---|---|
+| PC klien (yang membuka folder) | `EnableInsecureGuestLogons = 1` di `HKLM\SOFTWARE\Policies\Microsoft\Windows NT\System` (bukan `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System`, yang tidak dibaca Windows untuk kebijakan ini) plus nilai lokal di `LanmanWorkstation\Parameters`. |
+| PC server (yang holds folder) | `RestrictNullSessAccess = 0` di `HKLM\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters` **dan** di `HKLM\SYSTEM\CurrentControlSet\Control\Lsa`, `LimitBlankPasswordUse = 0`, share memberi akses `Everyone`, firewall port 445 untuk masuk. |
+
+Skrip ini menangani sisi klien; jalankan `-ServerMode` di sisi server.
 
 ## Opsi
 
@@ -58,13 +76,16 @@ Dijalankan di mesin yang holds folder berbagi:
 powershell -ExecutionPolicy Bypass -File smb.ps1 -ServerMode -ShareName 'Server File'
 ```
 
-Yang diubah: `RestrictNullSessAccess=0`, `LimitBlankPasswordUse=0`, `RestrictAnonymous=0`,
-restart `LanmanServer`, aturan firewall `File and Printer Sharing (SMB-In)` untuk port 445,
-dan share diberi akses `Everyone`. Semua bisa dikembalikan:
+Yang diubah: `RestrictNullSessAccess=0` (di `LanmanServer\Parameters` dan di `Control\Lsa`),
+`LimitBlankPasswordUse=0`, `RestrictAnonymous=0`, restart `LanmanServer`, aturan firewall
+`File and Printer Sharing (SMB-In)` untuk port 445, dan share diberi akses `Everyone`.
+Semua bisa dikembalikan:
 
 ```powershell
 Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters' -Name RestrictNullSessAccess -Value 1
 Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters' -Name LimitBlankPasswordUse -Value 1
+Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' -Name RestrictNullSessAccess -Value 1
+Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' -Name LimitBlankPasswordUse -Value 1
 Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' -Name RestrictAnonymous -Value 1
 Restart-Service LanmanServer
 ```
@@ -104,16 +125,23 @@ Skrip tidak mengubah file ini otomatis karena risikonya berbeda per distro.
    nilainya setelah masalah selesai:
    ```powershell
    Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\LanmanWorkstation\Parameters' -Name AllowInsecureGuestAccess -Value 0
+   Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\LanmanWorkstation\Parameters' -Name EnableInsecureGuestLogons -Value 0
+   Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\System' -Name EnableInsecureGuestLogons -ErrorAction SilentlyContinue
+   Set-SmbClientConfiguration -EnableInsecureGuestLogons $false -Force -Confirm:$false
    Set-SmbClientConfiguration -RequireSecuritySignature $true -EnableSecuritySignature $true -Confirm:$false
    ```
 2. Reset Winsock dan TCP/IP membuang setting jaringan kustom (VPN, virtual adapter). Jalankan
    dari sesi remote dengan hati-hati, jangan lewat RDP yang sedang dipakai.
+3. Nama share yang mengandung spasi harus diapit di `cmd`: `dir "\\server\Server File"`.
+   Tanpa kutip, `cmd` hanya mengambil bagian sebelum spasi dan muncul error
+   `The network name cannot be found` padahal jalurnya benar.
 
 ## Verifikasi
 
 ```powershell
-Get-SmbClientConfiguration | Select-Object RequireSecuritySignature, EnableSecuritySignature
+Get-SmbClientConfiguration | Select-Object RequireSecuritySignature, EnableSecuritySignature, EnableInsecureGuestLogons
 Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\LanmanWorkstation\Parameters' -Name AllowInsecureGuestAccess
+Get-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\System' -Name EnableInsecureGuestLogons
 ```
 
 Lalu coba buka `\\server\share` dari PC yang tadi gagal, dan restart Windows sekali.

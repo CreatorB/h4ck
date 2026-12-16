@@ -124,8 +124,10 @@ irm https://raw.githubusercontent.com/CreatorB/h4ck/main/fix/smb.ps1 | iex
 curl -fsSL https://raw.githubusercontent.com/CreatorB/h4ck/main/fix/smb.sh | bash
 ```
 
-Yang dikerjakan installer: mengizinkan akses guest tanpa kredensial, mematikan kewajiban
-tanda tangan SMB di sisi klien, reset Winsock dan TCP/IP, serta Membersihkan cache DNS.
+Yang dikerjakan installer: mengizinkan akses guest tanpa kredensial (sisi klien),
+mematikan kewajiban tanda tangan SMB di sisi klien, reset Winsock dan TCP/IP, serta
+Membersihkan cache DNS. Akses tanpa kredensial juga butuh sisi server siap: jalankan
+`smb.ps1 -ServerMode -ShareName 'Server File'` di PC yang holds folder.
 Detail ada di [`fix/README.md`](fix/README.md).
 
 ## Menambah tool baru

@@ -71,6 +71,12 @@ powershell -ExecutionPolicy Bypass -File fix/smb.ps1 -DryRun
 - OpenSSL 3 tidak punya DES-ECB di provider default; pakai `-provider legacy -provider default`.
 - Perbaikan SMB mematikan tanda tangan SMB dan mengizinkan akses guest: hanya untuk
   jaringan tepercaya, kembalikan nilainya setelah masalah selesai.
+- Kebijakan logon guest dibaca dari `HKLM\SOFTWARE\Policies\Microsoft\Windows NT\System`;
+  path `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System` tidak berlaku
+  untuk `EnableInsecureGuestLogons`.
+- Akses `\\server\share` tanpa kredensial butuh dua sisi: klien
+  (`EnableInsecureGuestLogons=1`) dan server (`RestrictNullSessAccess=0` di
+  `LanmanServer\Parameters` **dan** `Control\Lsa`).
 
 ## Git
 

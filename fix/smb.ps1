@@ -110,6 +110,12 @@ if ($ServerMode) {
   Invoke-Step "RestrictNullSessAccess = 0 (null session boleh ke semua share)" {
     New-ItemProperty -Path $serverParams -Name 'RestrictNullSessAccess' -Value 0 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
   } | Out-Null
+  Invoke-Step "RestrictNullSessAccess = 0 di sisi LSA (null session tanpa kredensial)" {
+    New-ItemProperty -Path $lsa -Name 'RestrictNullSessAccess' -Value 0 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
+  } | Out-Null
+  Invoke-Step "LimitBlankPasswordUse = 0 di sisi LSA (akun Guest tanpa sandi boleh masuk)" {
+    New-ItemProperty -Path $lsa -Name 'LimitBlankPasswordUse' -Value 0 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
+  } | Out-Null
   Invoke-Step "LimitBlankPasswordUse = 0 (akun Guest tanpa sandi boleh masuk)" {
     New-ItemProperty -Path $serverParams -Name 'LimitBlankPasswordUse' -Value 0 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
   } | Out-Null
@@ -137,6 +143,16 @@ if ($ServerMode) {
       Write-Host "  Path share: $($share.Path)"
     } | Out-Null
   }
+  if ($TestPath) {
+    Write-Step "Menguji akses ke $TestPath"
+    try {
+      $items = @(Get-ChildItem -Path $TestPath -ErrorAction Stop | Select-Object -First 5)
+      Write-Host "Akses OK: $TestPath terbaca, contoh isi:"
+      foreach ($i in $items) { Write-Host "  - $($i.Name)" }
+    } catch {
+      Write-Warn "Gagal akses $TestPath : $($_.Exception.Message)"
+    }
+  }
   Write-Host ''
   Write-Host '=== HASIL SERVER ==='
   if ($DryRun) {
@@ -157,10 +173,12 @@ Invoke-Step "Mengizinkan akses guest tanpa kredensial (AllowInsecureGuestAccess)
   New-ItemProperty -Path $guestKey -Name $guestName -Value 1 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
 } | Out-Null
 
-Invoke-Step "Mengizinkan logon guest versi kebijakan (EnableInsecureGuestLogons)" {
-  $policyKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+Invoke-Step "Mengizinkan logon guest tanpa kredensial (EnableInsecureGuestLogons)" {
+  $policyKey = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\System'
   if (-not (Test-Path $policyKey)) { New-Item -Path $policyKey -Force -ErrorAction Stop | Out-Null }
   New-ItemProperty -Path $policyKey -Name 'EnableInsecureGuestLogons' -Value 1 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
+  New-ItemProperty -Path $guestKey -Name 'EnableInsecureGuestLogons' -Value 1 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
+  Set-SmbClientConfiguration -EnableInsecureGuestLogons $true -Force -Confirm:$false -ErrorAction Stop | Out-Null
 } | Out-Null
 
 Invoke-Step "Mematikan kewajiban tanda tangan SMB pada sisi klien" {
@@ -190,8 +208,16 @@ if (-not $DryRun) {
     $cfg = Get-SmbClientConfiguration -ErrorAction Stop
     Write-Host "RequireSecuritySignature : $($cfg.RequireSecuritySignature)"
     Write-Host "EnableSecuritySignature  : $($cfg.EnableSecuritySignature)"
+    Write-Host "EnableInsecureGuestLogons : $($cfg.EnableInsecureGuestLogons)"
   } catch {
     Write-Warn "Gagal membaca konfigurasi SMB: $($_.Exception.Message)"
+  }
+  try {
+    $policyKey = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\System'
+    $policyValue = (Get-ItemProperty -Path $policyKey -Name 'EnableInsecureGuestLogons' -ErrorAction Stop).EnableInsecureGuestLogons
+    Write-Host "Policies\Windows NT\System\EnableInsecureGuestLogons : $policyValue"
+  } catch {
+    Write-Warn "Nilai EnableInsecureGuestLogons di kebijakan tidak terbaca: $($_.Exception.Message)"
   }
   try {
     $value = (Get-ItemProperty -Path $guestKey -Name $guestName -ErrorAction Stop).$guestName
@@ -221,12 +247,22 @@ if ($TestPath) {
   } catch {
     Write-Warn "Gagal akses $TestPath : $($_.Exception.Message)"
     if ($_.Exception.Message -match 'guest access') {
-      Write-Warn 'Server menolak logon guest. Cek sisi server:'
-      Write-Warn '  1. Share permissions share itu harus memberi Everyone (atau Users) Allow.'
-      Write-Warn '  2. HKLM\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters\RestrictNullSessAccess = 0'
-      Write-Warn '  3. HKLM\SYSTEM\CurrentControlSet\Control\Lsa\RestrictAnonymous = 0'
-      Write-Warn '  4. HKLM\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters\LimitBlankPasswordUse = 0'
-      Write-Warn '  5. Firewall server: aturan File and Printer Sharing (SMB-In) aktif'
+      Write-Warn 'Akses guest tanpa kredensial diblokir. Klien dan server harus dua-duanya diperbaiki:'
+      Write-Warn '  Sisi klien (PC yang gagal membuka):'
+      Write-Warn '    1. HKLM\SOFTWARE\Policies\Microsoft\Windows NT\System\EnableInsecureGuestLogons = 1'
+      Write-Warn '    2. Set-SmbClientConfiguration -EnableInsecureGuestLogons $true -Force'
+      Write-Warn '  Sisi server (PC yang holds folder):'
+      Write-Warn '    3. HKLM\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters\RestrictNullSessAccess = 0'
+      Write-Warn '    4. HKLM\SYSTEM\CurrentControlSet\Control\Lsa\RestrictNullSessAccess = 0'
+      Write-Warn '    5. HKLM\SYSTEM\CurrentControlSet\Control\Lsa\LimitBlankPasswordUse = 0'
+      Write-Warn '    6. Share permissions share itu harus memberi Everyone (atau Users) Allow.'
+      Write-Warn '    7. Firewall server: aturan File and Printer Sharing (SMB-In) aktif'
+    } elseif ($_.Exception.Message -match 'not find|Cannot find path') {
+      Write-Warn 'Jalur tidak ditemukan. Periksa satu per satu:'
+      Write-Warn '  1. Nama share lengkap, dan apit bila ada spasi (cmd: dir "\\server\Share Name").'
+      Write-Warn '  2. Klien: EnableInsecureGuestLogons = 1 (lihat langkah di atas).'
+      Write-Warn '  3. Server: RestrictNullSessAccess = 0 di LanmanServer\Parameters dan di Control\Lsa.'
+      Write-Warn '  4. Server: nama share persis sama, dan share tidak disembunyikan dari daftar.'
     }
     Write-Warn 'Bila PC baru saja diperbaiki, restart PC lalu ulangi tes ini.'
   }
