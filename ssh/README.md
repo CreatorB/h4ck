@@ -47,6 +47,12 @@ Windows tanpa Git Bash:
 powershell -ExecutionPolicy Bypass -File scripts/ssh-setup.ps1
 ```
 
+Uji rantai installer tanpa mengubah apa pun (unduh skrip lalu cetak rencana):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File install.ps1 -DryRun -Branch dev
+```
+
 ## Menjalankan dari server (PowerShell Remoting)
 
 Untuk PC yang sudah ada WinRM (mis. PC lab), installer bisa didorong dari server tanpa

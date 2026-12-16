@@ -8,6 +8,7 @@ param(
   [switch]$RelaxPasswordPolicy,
   [string]$PubKey = "",
   [string]$PubKeyUrl = "",
+  [switch]$DryRun,
   [string]$Branch = "main"
 )
 
@@ -121,6 +122,7 @@ function Invoke-SetupDirect {
     if ($NoAutostart) { $setupArgs += '-NoAutostart' }
     if ($RootLogin) { $setupArgs += '-RootLogin' }
     if ($RelaxPasswordPolicy) { $setupArgs += '-RelaxPasswordPolicy' }
+    if ($DryRun) { $setupArgs += '-DryRun' }
     $proc = Start-Process -FilePath 'powershell.exe' -ArgumentList $setupArgs -Wait -PassThru -NoNewWindow
     return $proc.ExitCode
   } finally {
