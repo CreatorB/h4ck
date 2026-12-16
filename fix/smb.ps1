@@ -106,6 +106,12 @@ Invoke-Step "Mengizinkan akses guest tanpa kredensial (AllowInsecureGuestAccess)
   New-ItemProperty -Path $guestKey -Name $guestName -Value 1 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
 } | Out-Null
 
+Invoke-Step "Mengizinkan logon guest versi kebijakan (EnableInsecureGuestLogons)" {
+  $policyKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+  if (-not (Test-Path $policyKey)) { New-Item -Path $policyKey -Force -ErrorAction Stop | Out-Null }
+  New-ItemProperty -Path $policyKey -Name 'EnableInsecureGuestLogons' -Value 1 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
+} | Out-Null
+
 Invoke-Step "Mematikan kewajiban tanda tangan SMB pada sisi klien" {
   Set-SmbClientConfiguration -RequireSecuritySignature $false -EnableSecuritySignature $false -Confirm:$false -ErrorAction Stop | Out-Null
 } | Out-Null
@@ -146,12 +152,31 @@ if (-not $DryRun) {
 
 if ($TestPath) {
   Write-Step "Menguji akses ke $TestPath"
+  $serverName = ($TestPath -replace '^\\\\', '') -split '\\' | Select-Object -First 1
+  if ($serverName) {
+    try {
+      $resolved = [System.Net.Dns]::GetHostAddresses($serverName) | Select-Object -ExpandProperty IPAddressToString
+      Write-Host "Server $serverName -> $($resolved -join ', ')"
+    } catch {
+      Write-Warn "Nama $serverName tidak bisa di-resolve: $($_.Exception.Message)"
+    }
+    $probe = Test-NetConnection -ComputerName $serverName -Port 445 -WarningAction SilentlyContinue
+    Write-Host "Port 445 $serverName -> $($probe.TcpTestSucceeded)"
+  }
   try {
     $items = @(Get-ChildItem -Path $TestPath -ErrorAction Stop | Select-Object -First 5)
     Write-Host "Akses OK: $TestPath terbaca, contoh isi:"
     foreach ($i in $items) { Write-Host "  - $($i.Name)" }
   } catch {
     Write-Warn "Gagal akses $TestPath : $($_.Exception.Message)"
+    if ($_.Exception.Message -match 'guest access') {
+      Write-Warn 'Server menolak logon guest. Cek sisi server:'
+      Write-Warn '  1. Share permissions share itu harus memberi Everyone (atau Users) Allow.'
+      Write-Warn '  2. HKLM\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters\RestrictNullSessAccess = 0'
+      Write-Warn '  3. HKLM\SYSTEM\CurrentControlSet\Control\Lsa\RestrictAnonymous = 0'
+      Write-Warn '  4. HKLM\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters\LimitBlankPasswordUse = 0'
+      Write-Warn '  5. Firewall server: aturan File and Printer Sharing (SMB-In) aktif'
+    }
     Write-Warn 'Bila PC baru saja diperbaiki, restart PC lalu ulangi tes ini.'
   }
 }
