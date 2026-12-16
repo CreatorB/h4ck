@@ -135,6 +135,31 @@ mengembalikan sandi ke bawaan.
 3. Cabut aturan `.htaccess` blok `h4ck-web` bila sudah tidak diperlukan.
 4. Ganti sandi kalau sempat dipakai di publik.
 
+## 6. Guard login
+
+Guard bawaan: 5 kali gagal untuk satu klien, lalu kunci 15 menit. Kunci
+berlaku per klien (alamat + User-Agent), bukan per alamat saja, supaya hosting
+berbalik proxy yang memakai satu alamat untuk semua pengunjung tidak mengunci
+semua orang sekaligus.
+
+| Aturan | Nilai |
+|---|---|
+| Batas gagal per klien | 5, kunci 15 menit |
+| Batas gagal per alamat | 10, kunci 15 menit (pengaman kalau User-Agent diputar-putar) |
+| Jeda tiap percobaan gagal | 1 sampai 5 detik, bertambah |
+| Sandi benar saat terkunci | tetap diterima; kunci hanya menahan tebakan salah |
+| Berkas log | `<folder guard>/login.log` (default `../.h4ck-guard` di luar folder web) |
+| Berkas state | `<folder guard>/login-state.json` |
+| Folder guard | `H4CK_GUARD_DIR`, default satu level di luar folder web |
+
+Halaman login menampilkan pita kuning "PERINGATAN: ada N percobaan login gagal
+dari klien lain" selama ada kegagalan dari klien lain di jendela 15 menit.
+
+Alamat klien diambil dari `REMOTE_ADDR`. Kalau hosting meneruskan alamat asli
+lewat `X-Forwarded-For` atau `X-Real-IP`, set `H4CK_TRUST_PROXY=1` supaya guard
+menghormati header itu. Tanpa flag tersebut header itu diabaikan, karena klien
+bisa memalsukannya untuk melewati guard.
+
 ## Pemecahan masalah
 
 | Gejala | Penyebab dan solusi |
