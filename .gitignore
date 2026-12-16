@@ -6,3 +6,10 @@
 share/
 .h4ck-web-pass
 .h4ck-dav-pass
+*.un~
+*.un
+dav/dav.exe
+dav/dist/
+dist/
+*.exe
+*~

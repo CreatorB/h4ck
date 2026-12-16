@@ -1,8 +1,12 @@
 # h4ck
 
-Kumpulan tool akses perangkat jarak jauh. Saat ini ada empat tool: **SSH** (`ssh/`),
-**VNC** (`vnc/`), **Perbaikan SMB** (`fix/`), dan **Web terminal + share WebDAV** (`web/`).
-Repo publik; dipakai sendiri, bukan library orang lain.
+Kumpulan tool akses perangkat jarak jauh. Saat ini ada lima tool: **SSH** (`ssh/`),
+**VNC** (`vnc/`), **Perbaikan SMB** (`fix/`), **Web terminal + share WebDAV** (`web/`),
+dan **WebDAV server jaringan lokal** (`dav/`). Repo publik; dipakai sendiri, bukan
+library orang lain.
+
+Indeks tool ada di `AGENTS.md` ini dan README tiap tool. README di root repo sengaja
+tidak ada: isinya tumpang tindih dengan peta di bawah.
 
 Bagian dari workspace `../../`. **Aturan wajib, standar hasil, dan alur kerja ada di
 `../../AGENTS.md`** (Claude Code memuatnya otomatis; alat lain wajib membacanya dulu).
@@ -12,9 +16,7 @@ Status, task, laporan, dan rahasia aplikasi ini dicatat di `../../work/`, bukan 
 
 | Path | Isi |
 |---|---|
-| `README.md` | Indeks tool + installer sekali jalan per tool. |
-| `ssh/` | Tool SSH: bootstrap, skrip pemasangan, runbook. |
-| `ssh/install.ps1` | Bootstrap Windows: unduh dari raw URL GitHub, elevate, jalankan, cetak perintah login. |
+| `ssh/` | Tool SSH: bootstrap, skrip pemasangan, runbook. || `ssh/install.ps1` | Bootstrap Windows: unduh dari raw URL GitHub, elevate, jalankan, cetak perintah login. |
 | `ssh/install.sh` | Bootstrap Linux/macOS: unduh dari raw URL GitHub, jalankan dengan sudo. |
 | `ssh/scripts/ssh-setup.sh` | Entry point lintas platform (bash). Windows mendelegasikan ke `ssh-setup.ps1`. |
 | `ssh/scripts/ssh-setup.ps1` | Implementasi Windows: Windows Capability, `sshd_config`, `Set-LocalUser`, firewall, service. |
@@ -41,6 +43,12 @@ Status, task, laporan, dan rahasia aplikasi ini dicatat di `../../work/`, bukan 
 | `web/dav/docs/runbooks/webdav-share.md` | Runbook WebDAV: petakan ke drive Windows, buka di Office, batasannya. |
 | `web/docs/runbooks/uji-lokal.md` | Runbook uji lokal: server PHP bawaan + drive WebDAV di PC sendiri. |
 | `fix/smb.sh` | Entry point bash: Windows diarahkan ke `smb.ps1`, Linux menampilkan padanan manual. |
+| `dav/` | Tool WebDAV jaringan lokal: server WebDAV binary Go untuk folder di PC sendiri. |
+| `dav/main.go` | Server: flag `-addr`, `-root`, `-prefix`, `-user`, `-pass`, `-allow-ip`. |
+| `dav/main_test.go` | Tes PROPFIND, PUT, GET, DELETE, MKCOL, login, daftar IP, path traversal. |
+| `dav/install.ps1` | Pemasangan Windows: unduh binary, scheduled task, firewall, cetak URL. |
+| `dav/install.sh` | Pemasangan Linux/macOS: unduh binary, service `systemd --user`. |
+| `dav/docs/runbooks/webdav-lan.md` | Runbook WebDAV LAN: pasang, proxy Apache/Nginx, firewall, pakai dari Excel. |
 
 ## Perintah
 
@@ -64,6 +72,11 @@ powershell -ExecutionPolicy Bypass -File fix/smb.ps1 -DryRun
 bash web/terminal/install.sh --dry-run --dir /tmp/webroot
 bash web/dav/install.sh --dry-run --dir /tmp/webroot --share /tmp/share
 php -l web/terminal/terminal.php && php -l web/dav/dav.php
+
+# uji tool WebDAV jaringan lokal:
+cd dav && go test ./... && go vet ./...
+bash dav/install.sh --dry-run
+powershell -ExecutionPolicy Bypass -File dav/install.ps1 -DryRun
 ```
 
 ## Jebakan
@@ -95,6 +108,15 @@ php -l web/terminal/terminal.php && php -l web/dav/dav.php
   `LanmanServer\Parameters` **dan** `Control\Lsa`).
 - WebDAV di `web/dav/dav.php` tidak mengunci berkas: dua orang mengedit berkas sama
   saling menimpa. Jangan menjanjikan fitur seperti folder berbagi Windows.
+- WebDAV LAN (`dav/`) memakai `golang.org/x/net/webdav`, paket referensi resmi Go.
+  Jangan menggantinya dengan implementasi manual: klien Windows butuh LOCK/UNLOCK
+  yang benar supaya Explorer dan Office bisa membuka folder.
+- Flag `-prefix` sengaja ditulis tanpa garis miring depan (`file`, bukan `/file`).
+  Alasannya, MSYS/Git Bash mengubah argumen berawalan `/` jadi path Windows sehingga
+  program berhenti saat start.
+- Server WebDAV LAN defaultnya hanya listen di `127.0.0.1` danixa lewat proxy web
+  server. Kalau listen di `0.0.0.0`, portnya harus dibuka di firewall.
+- Kalau web server mem-proxy dari `127.0.0.1`, alamat itu wajib ada di `-allow-ip`.
 - Pemetaan WebDAV ke drive Windows butuh service `WebClient` dan `BasicAuthLevel=2`
   kalau hosting tidak memakai HTTPS.
 - Server bawaan PHP menormalisasi path, jadi uji path traversal harus lewat router
