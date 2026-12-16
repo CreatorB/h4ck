@@ -281,12 +281,13 @@ switch ($h4ckDavMethod) {
         if ($depth === 'infinity') {
             $depth = '1';
         }
-        if (!is_dir($h4ckDavTarget)) {
+        if (!file_exists($h4ckDavTarget)) {
             h4ckDavFail(404, 'Not Found');
         }
+        $isCollection = is_dir($h4ckDavTarget);
         $body = '<D:multistatus xmlns:D="DAV:">';
-        $body .= h4ckDavResponse($h4ckDavTarget, $h4ckDavSegments, true);
-        if ($depth === '1') {
+        $body .= h4ckDavResponse($h4ckDavTarget, $h4ckDavSegments, $isCollection);
+        if ($depth === '1' && $isCollection) {
             $body .= h4ckDavCollection($h4ckDavTarget, $h4ckDavSegments);
         }
         $body .= '</D:multistatus>';
