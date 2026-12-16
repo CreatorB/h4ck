@@ -37,12 +37,14 @@ curl -fsSL https://raw.githubusercontent.com/CreatorB/h4ck/main/fix/smb.sh | bas
    `Set-SmbClientConfiguration -EnableInsecureGuestLogons $true`.
 3. Mematikan kewajiban tanda tangan SMB di sisi klien:
    `Set-SmbClientConfiguration -RequireSecuritySignature $false -EnableSecuritySignature $false`.
-4. Reset Winsock (`netsh winsock reset`).
-5. Reset stack TCP/IP (`netsh int ip reset`).
-6. Membersihkan cache DNS (`ipconfig /flushdns`).
-7. Mengecek hasilnya dan mencetak ringkasan.
+4. Restart layanan `LanmanWorkstation` supaya kebijakan logon guest langsung berlaku.
+5. Reset Winsock (`netsh winsock reset`).
+6. Reset stack TCP/IP (`netsh int ip reset`).
+7. Membersihkan cache DNS (`ipconfig /flushdns`).
+8. Mengecek hasilnya dan mencetak ringkasan.
 
-Langkah 4 sampai 6 membuat Windows perlu restart agar berlaku penuh.
+Langkah 4 membuat kebijakan guest berlaku tanpa restart PC. Langkah 5 sampai 7 membuat
+Windows perlu restart agar berlaku penuh.
 
 ## Dua sisi harus diperbaiki
 
@@ -53,7 +55,7 @@ unauthenticated guest access`.
 
 | Sisi | Yang harus ada |
 |---|---|
-| PC klien (yang membuka folder) | `EnableInsecureGuestLogons = 1` di `HKLM\SOFTWARE\Policies\Microsoft\Windows NT\System` (bukan `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System`, yang tidak dibaca Windows untuk kebijakan ini) plus nilai lokal di `LanmanWorkstation\Parameters`. |
+| PC klien (yang membuka folder) | `EnableInsecureGuestLogons = 1` di `HKLM\SOFTWARE\Policies\Microsoft\Windows NT\System` (bukan `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System`, yang tidak dibaca Windows untuk kebijakan ini) plus nilai lokal di `LanmanWorkstation\Parameters`. Setelah nilai dipasang, restart layanan `LanmanWorkstation` supaya kebijakan dimuat ulang tanpa perlu restart PC. |
 | PC server (yang holds folder) | `RestrictNullSessAccess = 0` di `HKLM\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters` **dan** di `HKLM\SYSTEM\CurrentControlSet\Control\Lsa`, `LimitBlankPasswordUse = 0`, share memberi akses `Everyone`, firewall port 445 untuk masuk. |
 
 Skrip ini menangani sisi klien; jalankan `-ServerMode` di sisi server.

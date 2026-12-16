@@ -185,6 +185,10 @@ Invoke-Step "Mematikan kewajiban tanda tangan SMB pada sisi klien" {
   Set-SmbClientConfiguration -RequireSecuritySignature $false -EnableSecuritySignature $false -Confirm:$false -ErrorAction Stop | Out-Null
 } | Out-Null
 
+Invoke-Step "Restart layanan LanmanWorkstation agar kebijakan guest berlaku" {
+  Restart-Service LanmanWorkstation -Force -ErrorAction Stop
+} | Out-Null
+
 if (-not $SkipNetworkReset) {
   Invoke-Step "Reset Winsock (netsh winsock reset)" {
     netsh winsock reset | Out-Null
@@ -265,6 +269,7 @@ if ($TestPath) {
       Write-Warn '  4. Server: nama share persis sama, dan share tidak disembunyikan dari daftar.'
     }
     Write-Warn 'Bila PC baru saja diperbaiki, restart PC lalu ulangi tes ini.'
+    Write-Warn 'Bila kebijakan guest sudah terpasang tapi masih ditolak, restart layanan LanmanWorkstation lalu tes lagi.'
   }
 }
 
