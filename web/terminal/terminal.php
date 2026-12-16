@@ -26,6 +26,72 @@ function h4ckWebHome(): string
     return $home;
 }
 
+
+$h4ckGuardThreshold = 5;
+$h4ckGuardWindow = 900;
+$h4ckGuardMax = 6;
+
+function h4ckGuardDir(): string
+{
+    $dir = getenv('H4CK_GUARD_DIR');
+    if ($dir === false || $dir === '') {
+        $dir = dirname(__DIR__) . '/.h4ck-guard';
+    }
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0700, true);
+    }
+    if (!is_dir($dir) || !is_writable($dir)) {
+        $dir = sys_get_temp_dir() . '/h4ck-guard';
+        @mkdir($dir, 0700, true);
+    }
+    return $dir;
+}
+
+function h4ckGuardIp(): string
+{
+    $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    return $ip !== '' ? $ip : '0.0.0.0';
+}
+
+function h4ckGuardRead(string $file): array
+{
+    $handle = @fopen($file, 'rb');
+    if ($handle === false) {
+        return [];
+    }
+    @flock($handle, LOCK_SH);
+    $raw = (string) stream_get_contents($handle);
+    @flock($handle, LOCK_UN);
+    fclose($handle);
+    $data = json_decode($raw, true);
+    return is_array($data) ? $data : [];
+}
+
+function h4ckGuardWrite(string $file, array $data): void
+{
+    $handle = @fopen($file, 'wb');
+    if ($handle === false) {
+        return;
+    }
+    @flock($handle, LOCK_EX);
+    @fwrite($handle, (string) json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+    @flock($handle, LOCK_UN);
+    fclose($handle);
+}
+
+function h4ckGuardLog(string $dir, string $ip, string $event, string $detail): void
+{
+    $line = sprintf(
+        "%s | %s | %s | %s | %s\n",
+        date('Y-m-d H:i:s'),
+        $ip,
+        $event,
+        $detail,
+        substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? '-'), 0, 160)
+    );
+    @file_put_contents($dir . '/login.log', $line, FILE_APPEND | LOCK_EX);
+}
+
 session_set_cookie_params([
     'httponly' => true,
     'samesite' => 'Lax',
@@ -33,11 +99,61 @@ session_set_cookie_params([
 ]);
 session_start();
 
+$h4ckGuardDir = h4ckGuardDir();
+$h4ckGuardStateFile = $h4ckGuardDir . '/login-state.json';
+$h4ckGuardState = h4ckGuardRead($h4ckGuardStateFile);
+$h4ckGuardIp = h4ckGuardIp();
+$h4ckGuardNow = time();
+$h4ckGuardEntry = $h4ckGuardState[$h4ckGuardIp] ?? ['fail' => 0, 'first' => 0, 'locked' => 0];
+$h4ckGuardRecentFails = 0;
+foreach ($h4ckGuardState as $h4ckGuardIpEntry => $h4ckGuardData) {
+    if ((int) ($h4ckGuardData['fail'] ?? 0) > 0 && (int) ($h4ckGuardData['first'] ?? 0) + $h4ckGuardWindow > $h4ckGuardNow) {
+        $h4ckGuardRecentFails += (int) $h4ckGuardData['fail'];
+    }
+}
+
 if (!isset($_SESSION['auth'])) {
-    if (($_POST['p'] ?? '') !== '' && hash_equals(PASS, (string) $_POST['p'])) {
-        session_regenerate_id(true);
-        $_SESSION['auth'] = 1;
-    } else { ?>
+    if ((int) ($h4ckGuardEntry['locked'] ?? 0) > $h4ckGuardNow) {
+        $h4ckGuardLeft = (int) $h4ckGuardEntry['locked'] - $h4ckGuardNow;
+        h4ckGuardLog($h4ckGuardDir, $h4ckGuardIp, 'TERKUNCI', 'percobaan lagi dalam ' . $h4ckGuardLeft . ' detik');
+        $h4ckGuardMessage = 'Terlalu banyak percobaan login gagal. Coba lagi dalam ' . ceil($h4ckGuardLeft / 60) . ' menit.';
+    } else {
+        $h4ckGuardMessage = '';
+        if (($_POST['p'] ?? '') !== '' && hash_equals(PASS, (string) $_POST['p'])) {
+            session_regenerate_id(true);
+            $_SESSION['auth'] = 1;
+            unset($h4ckGuardState[$h4ckGuardIp]);
+            h4ckGuardWrite($h4ckGuardStateFile, $h4ckGuardState);
+            h4ckGuardLog($h4ckGuardDir, $h4ckGuardIp, 'SUKSES', 'login berhasil');
+        } elseif (($_POST['p'] ?? '') !== '') {
+            $h4ckGuardFail = (int) ($h4ckGuardEntry['fail'] ?? 0);
+            $h4ckGuardFirst = (int) ($h4ckGuardEntry['first'] ?? 0);
+            if ($h4ckGuardFirst + $h4ckGuardWindow < $h4ckGuardNow) {
+                $h4ckGuardFail = 0;
+                $h4ckGuardFirst = $h4ckGuardNow;
+            }
+            $h4ckGuardFail++;
+            $h4ckGuardMessage = 'Sandi salah. Percobaan gagal: ' . $h4ckGuardFail . ' dari ' . $h4ckGuardThreshold . '.';
+            if ($h4ckGuardFail >= $h4ckGuardThreshold) {
+                $h4ckGuardEntry['locked'] = $h4ckGuardNow + $h4ckGuardWindow;
+                $h4ckGuardMessage = 'Terlalu banyak percobaan gagal. Login dikunci ' . ceil($h4ckGuardWindow / 60) . ' menit.';
+                h4ckGuardLog($h4ckGuardDir, $h4ckGuardIp, 'KUNCI', 'IP dikunci ' . ceil($h4ckGuardWindow / 60) . ' menit setelah ' . $h4ckGuardFail . ' kali gagal');
+                $h4ckGuardFail = 0;
+                $h4ckGuardFirst = $h4ckGuardNow;
+            } else {
+                h4ckGuardLog($h4ckGuardDir, $h4ckGuardIp, 'GAGAL', 'percobaan ' . $h4ckGuardFail . ' dari ' . $h4ckGuardThreshold);
+                sleep(min(5, $h4ckGuardFail));
+            }
+            $h4ckGuardEntry['fail'] = $h4ckGuardFail;
+            $h4ckGuardEntry['first'] = $h4ckGuardFirst;
+            $h4ckGuardState[$h4ckGuardIp] = $h4ckGuardEntry;
+            if (count($h4ckGuardState) > $h4ckGuardMax) {
+                $h4ckGuardState = array_slice($h4ckGuardState, -$h4ckGuardMax, null, true);
+            }
+            h4ckGuardWrite($h4ckGuardStateFile, $h4ckGuardState);
+        }
+    }
+    if (!isset($_SESSION['auth'])) { ?>
 <!DOCTYPE html>
 <html>
 <head>
@@ -51,11 +167,19 @@ body{background:#1e1e1e;display:flex;justify-content:center;align-items:center;h
 h2{margin-bottom:24px;font-size:24px}
 input[type=password]{background:#000;color:#0f0;border:1px solid #0f0;padding:15px 20px;font-size:16px;font-family:inherit;width:100%;outline:none}
 input[type=submit]{background:#0f0;color:#000;border:none;padding:15px 30px;font-size:16px;font-weight:bold;cursor:pointer;margin-top:15px;width:100%}
+.alert{border:1px solid #7a2a2a;background:#5a1b1b;color:#ffd7d7;padding:10px 12px;font-size:13px;line-height:1.5;margin-bottom:14px;text-align:left}
+.warn{border:1px solid #7a5a1b;background:#5a441b;color:#ffe9c7;padding:10px 12px;font-size:13px;line-height:1.5;margin-bottom:14px;text-align:left}
 </style>
 </head>
 <body>
 <div class="box">
   <h2>⚡ Terminal v<?= h(H4CK_TERMINAL_VERSION) ?></h2>
+  <?php if (($h4ckGuardMessage ?? '') !== ''): ?>
+  <div class="alert"><?= h($h4ckGuardMessage) ?></div>
+  <?php endif; ?>
+  <?php if (($h4ckGuardRecentFails ?? 0) > 0): ?>
+  <div class="warn">PERINGATAN: ada <?= (int) $h4ckGuardRecentFails ?> percobaan login gagal dari IP lain dalam 15 menit terakhir. Log tersimpan di folder guard di luar folder web.</div>
+  <?php endif; ?>
   <form method="post">
     <input type="password" name="p" autofocus placeholder="password">
     <input type="submit" value="LOGIN">
