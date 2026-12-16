@@ -91,6 +91,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $h4ckConsole = h4ckSetupFetch($h4ckBase . '/' . rawurlencode($h4ckConsoleName));
         $h4ckDav = h4ckSetupFetch($h4ckBase . '/' . rawurlencode($h4ckDavName));
+        if (($h4ckConsole === null || strpos((string) $h4ckConsole, '<?php') !== 0) && strpos($h4ckBase, '/main/') !== false) {
+            $h4ckFallback = str_replace('/main/', '/dev/', $h4ckBase);
+            $h4ckConsole = h4ckSetupFetch($h4ckFallback . '/' . rawurlencode($h4ckConsoleName));
+            $h4ckDav = h4ckSetupFetch($h4ckFallback . '/' . rawurlencode($h4ckDavName));
+        }
         if ($h4ckConsole === null || strpos($h4ckConsole, '<?php') !== 0) {
             $h4ckError = 'Gagal mengunduh ' . $h4ckConsoleName . ' dari ' . $h4ckBase . '. Periksa alamat sumbernya.';
         } elseif ($h4ckDav === null || strpos($h4ckDav, '<?php') !== 0) {
