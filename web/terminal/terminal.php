@@ -787,8 +787,13 @@ async function checkVersion(){
   box.textContent = 'Mengecek versi terbaru di GitHub...';
   link.textContent = 'Mengecek...';
   try{
-    const url = '<?= H4CK_TERMINAL_SOURCE ?>?t=' + Date.now();
-    const res = await fetch(url, {cache:'no-store'});
+    const base = '<?= H4CK_TERMINAL_SOURCE ?>';
+    let url = base + '?t=' + Date.now();
+    let res = await fetch(url, {cache:'no-store'});
+    if(!res.ok && base.includes('/main/')){
+      url = base.replace('/main/', '/dev/') + '?t=' + Date.now();
+      res = await fetch(url, {cache:'no-store'});
+    }
     if(!res.ok) throw new Error('HTTP ' + res.status);
     const text = await res.text();
     const match = text.match(/H4CK_TERMINAL_VERSION'\s*,\s*'([^']+)'/);
