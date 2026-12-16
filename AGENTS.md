@@ -1,6 +1,7 @@
 # h4ck
 
-Kumpulan tool akses perangkat jarak jauh. Saat ini baru satu tool: **SSH** (folder `ssh/`).
+Kumpulan tool akses perangkat jarak jauh. Saat ini ada tiga tool: **SSH** (`ssh/`),
+**VNC** (`vnc/`), dan **Perbaikan SMB** (`fix/`).
 Repo publik; dipakai sendiri, bukan library orang lain.
 
 Bagian dari workspace `../../`. **Aturan wajib, standar hasil, dan alur kerja ada di
@@ -19,6 +20,15 @@ Status, task, laporan, dan rahasia aplikasi ini dicatat di `../../work/`, bukan 
 | `ssh/scripts/ssh-setup.ps1` | Implementasi Windows: Windows Capability, `sshd_config`, `Set-LocalUser`, firewall, service. |
 | `ssh/scripts/ssh-status.sh` | Cek layanan, port, firewall, autostart. |
 | `ssh/docs/runbooks/ssh-server.md` | Prosedur per platform, pemecahan masalah, checklist QA. |
+| `vnc/` | Tool VNC: pasang TightVNC, setel sandi, jalankan service, cetak alamat IP. |
+| `vnc/install.ps1` | Bootstrap Windows: unduh dari raw URL GitHub, jalankan, cetak alamat VNC. |
+| `vnc/install.sh` | Bootstrap Linux/macOS: unduh dari raw URL GitHub, jalankan dengan sudo. |
+| `vnc/scripts/vnc-setup.ps1` | Implementasi Windows: MSI TightVNC 2.8.75, properti MSI resmi, registry, service, uji login RFB. |
+| `vnc/scripts/vnc-setup.sh` | Implementasi Linux: paket server VNC, file sandi `~/.vnc/passwd`, jalankan Xvnc. |
+| `vnc/docs/runbooks/vnc-server.md` | Prosedur per platform, pemecahan masalah, checklist QA. |
+| `fix/` | Tool perbaikan SMB: atur akses guest, tanda tangan SMB, reset Winsock dan TCP/IP. |
+| `fix/smb.ps1` | Implementasi Windows (butuh Administrator). |
+| `fix/smb.sh` | Entry point bash: Windows diarahkan ke `smb.ps1`, Linux menampilkan padanan manual. |
 
 ## Perintah
 
@@ -34,6 +44,10 @@ powershell -ExecutionPolicy Bypass -File ssh/scripts/ssh-setup.ps1
 # installer sekali jalan dari URL GitHub:
 # irm https://raw.githubusercontent.com/CreatorB/h4ck/main/ssh/install.ps1 | iex
 # curl -fsSL https://raw.githubusercontent.com/CreatorB/h4ck/main/ssh/install.sh | bash
+# uji tool VNC dan perbaikan SMB tanpa mengubah apa pun:
+bash vnc/scripts/vnc-setup.sh --dry-run
+powershell -ExecutionPolicy Bypass -File vnc/scripts/vnc-setup.ps1 -DryRun
+powershell -ExecutionPolicy Bypass -File fix/smb.ps1 -DryRun
 ```
 
 ## Jebakan
@@ -48,6 +62,15 @@ powershell -ExecutionPolicy Bypass -File ssh/scripts/ssh-setup.ps1
   menjalankan, dan simpan `.bak-h4ck-*` bila perlu membatalkan.
 - `H4CK_SSH_PASSWORD` dibaca dari environment; isi `~/.config/h4ck/ssh-password`
   (baris pertama) untuk dipakai tanpa mengetik ulang.
+- Installer SSH versi lama selalu membuat scheduled task sebagai SYSTEM; kalau task tidak
+  jalan, installer menggantung. Jalankan versi baru: sesi Administrator memakai jalur langsung.
+- TightVNC hanya memakai 8 karakter pertama sandi. Sandi disimpan terobfuskasi DES
+  (kunci tetap 8 byte, sama dengan UltraVNC/TigerVNC), bukan terenkripsi.
+- Properti MSI `SET_PASSWORD`/`VALUE_OF_PASSWORD` kadang tidak berlaku; selalu cek
+  `HKLM\Software\TightVNC\Server\Password` berisi 8 byte.
+- OpenSSL 3 tidak punya DES-ECB di provider default; pakai `-provider legacy -provider default`.
+- Perbaikan SMB mematikan tanda tangan SMB dan mengizinkan akses guest: hanya untuk
+  jaringan tepercaya, kembalikan nilainya setelah masalah selesai.
 
 ## Git
 

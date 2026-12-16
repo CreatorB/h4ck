@@ -89,74 +89,129 @@ $env:H4CK_SSH_RELAX_POLICY = if ($RelaxPasswordPolicy) { '1' } else { '' }
 $env:H4CK_SSH_PUBKEY = $PubKey
 $env:H4CK_SSH_PUBKEY_URL = $PubKeyUrl
 
-if (-not (Is-System)) {
-  if (-not (Test-Admin)) {
-    Write-Host "Sesi ini bukan Administrator. Jalankan dari PowerShell sebagai Administrator."
-    exit 1
+function Get-SetupScriptPath {
+  param([string]$Url)
+  $dir = Join-Path $env:TEMP 'h4ck-ssh'
+  if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
+  $path = Join-Path $dir 'ssh-setup.ps1'
+  $old = $ProgressPreference
+  $ProgressPreference = 'SilentlyContinue'
+  try {
+    Invoke-WebRequest -Uri $Url -OutFile $path -UseBasicParsing -TimeoutSec 120
+  } finally {
+    $ProgressPreference = $old
   }
+  return $path
+}
 
+function Invoke-SetupDirect {
+  param([string]$Url)
+  $path = Get-SetupScriptPath -Url $Url
+  $passFile = ''
+  if ($script:Secret) {
+    $passFile = Join-Path $env:TEMP ("h4ck-pass-{0}.txt" -f ([guid]::NewGuid().ToString('N')))
+    Set-Content -LiteralPath $passFile -Value $script:Secret -Encoding UTF8
+  }
+  try {
+    $setupArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f $path))
+    if ($passFile) { $setupArgs += @('-PasswordFile', ('"{0}"' -f $passFile)) }
+    if ($User) { $setupArgs += @('-User', ('"{0}"' -f $User)) }
+    $setupArgs += @('-Port', "$Port")
+    if ($CreateUser) { $setupArgs += '-CreateUser' }
+    if ($NoAutostart) { $setupArgs += '-NoAutostart' }
+    if ($RootLogin) { $setupArgs += '-RootLogin' }
+    if ($RelaxPasswordPolicy) { $setupArgs += '-RelaxPasswordPolicy' }
+    $proc = Start-Process -FilePath 'powershell.exe' -ArgumentList $setupArgs -Wait -PassThru -NoNewWindow
+    return $proc.ExitCode
+  } finally {
+    if ($passFile) { Remove-Item -LiteralPath $passFile -Force -ErrorAction SilentlyContinue }
+  }
+}
+
+$code = 0
+if (-not (Is-System)) {
   if (-not $User) {
     $User = ([Security.Principal.WindowsIdentity]::GetCurrent().Name -split '\\')[-1]
   }
 
-  Write-Step "Menjalankan lewat scheduled task sebagai SYSTEM (butuh untuk Windows Capability)"
-  $payload = @{
-    user         = $User
-    port         = $Port
-    password     = $script:Secret
-    create_user  = if ($CreateUser) { '1' } else { '' }
-    no_autostart = if ($NoAutostart) { '1' } else { '' }
-    relax_policy = if ($RelaxPasswordPolicy) { '1' } else { '' }
-    branch       = $Branch
-    ref          = $Ref
-    pubkey       = $PubKey
-    pubkey_url   = $PubKeyUrl
-  } | ConvertTo-Json
-  Set-Content -LiteralPath $cfgPath -Value $payload -Encoding UTF8
-
-  if (Test-Path $logPath) { Remove-Item -LiteralPath $logPath -Force -ErrorAction SilentlyContinue }
-
-  $inner = "`$env:H4CK_SSH_CONFIG='$cfgPath'; irm $base/install.ps1 | iex"
-  $argument = '-NoProfile -ExecutionPolicy Bypass -Command "' + $inner + '"'
-  $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $argument
-  $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
-  $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 15) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-  Register-ScheduledTask -TaskName $taskName -Action $action -Principal $principal -Settings $settings -Force | Out-Null
-
-  try {
-    Start-ScheduledTask -TaskName $taskName
-    $deadline = (Get-Date).AddMinutes(15)
-    while ((Get-Date) -lt $deadline) {
-      Start-Sleep -Seconds 5
-      $info = Get-ScheduledTaskInfo -TaskName $taskName -ErrorAction SilentlyContinue
-      if ($info -and $info.LastRunTime -gt (Get-Date).AddMinutes(-20) -and $info.LastTaskResult -ne 267009 -and $info.LastTaskResult -ne 267011) {
-        break
-      }
+  if ((Test-Admin) -or ([Environment]::UserInteractive)) {
+    if (Test-Admin) {
+      Write-Step "Menjalankan pemasangan server SSH langsung (sesi ini Administrator)"
+    } else {
+      Write-Step "Menjalankan pemasangan server SSH (PowerShell akan meminta elevate/UAC)"
     }
-  } finally {
-    Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
-    Remove-Item -LiteralPath $cfgPath -Force -ErrorAction SilentlyContinue
-  }
-
-  if (Test-Path $logPath) {
-    Write-Host ''
-    Write-Host '--- log pemasangan (SYSTEM) ---'
-    Get-Content -LiteralPath $logPath | ForEach-Object { Write-Host $_ }
+    try {
+      $code = Invoke-SetupDirect -Url "$base/scripts/ssh-setup.ps1"
+    } catch {
+      Write-Host "GAGAL: $($_.Exception.Message)"
+      $code = 1
+    }
   } else {
-    Write-Host "Tidak ada log pemasangan di $logPath"
-    exit 1
-  }
+    Write-Step "Menjalankan lewat scheduled task sebagai SYSTEM (sesi non-interaktif)"
+    $payload = @{
+      user         = $User
+      port         = $Port
+      password     = $script:Secret
+      create_user  = if ($CreateUser) { '1' } else { '' }
+      no_autostart = if ($NoAutostart) { '1' } else { '' }
+      relax_policy = if ($RelaxPasswordPolicy) { '1' } else { '' }
+      branch       = $Branch
+      ref          = $Ref
+      pubkey       = $PubKey
+      pubkey_url   = $PubKeyUrl
+    } | ConvertTo-Json
+    Set-Content -LiteralPath $cfgPath -Value $payload -Encoding UTF8
 
-  if (-not (Select-String -Path $logPath -Pattern 'HASIL: SUKSES' -Quiet -ErrorAction SilentlyContinue)) {
-    Write-Host 'Pemasangan tidak selesai normal.'
-    exit 1
+    if (Test-Path $logPath) { Remove-Item -LiteralPath $logPath -Force -ErrorAction SilentlyContinue }
+
+    $inner = "`$env:H4CK_SSH_CONFIG='$cfgPath'; irm $base/install.ps1 | iex"
+    $argument = '-NoProfile -ExecutionPolicy Bypass -Command "' + $inner + '"'
+    try {
+      $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $argument
+      $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+      $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 15) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+      Register-ScheduledTask -TaskName $taskName -Action $action -Principal $principal -Settings $settings -Force | Out-Null
+    } catch {
+      Write-Host "GAGAL membuat scheduled task: $($_.Exception.Message)"
+      Write-Host "Jalankan ulang dari PowerShell sebagai Administrator."
+      Remove-Item -LiteralPath $cfgPath -Force -ErrorAction SilentlyContinue
+      exit 1
+    }
+
+    try {
+      Start-ScheduledTask -TaskName $taskName
+      $deadline = (Get-Date).AddMinutes(15)
+      while ((Get-Date) -lt $deadline) {
+        Start-Sleep -Seconds 5
+        $info = Get-ScheduledTaskInfo -TaskName $taskName -ErrorAction SilentlyContinue
+        if ($info -and $info.LastRunTime -gt (Get-Date).AddMinutes(-20) -and $info.LastTaskResult -ne 267009 -and $info.LastTaskResult -ne 267011) {
+          break
+        }
+      }
+    } finally {
+      Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
+      Remove-Item -LiteralPath $cfgPath -Force -ErrorAction SilentlyContinue
+    }
+
+    if (Test-Path $logPath) {
+      Write-Host ''
+      Write-Host '--- log pemasangan (SYSTEM) ---'
+      Get-Content -LiteralPath $logPath | ForEach-Object { Write-Host $_ }
+    } else {
+      Write-Host "Tidak ada log pemasangan di $logPath"
+      $info = Get-ScheduledTaskInfo -TaskName $taskName -ErrorAction SilentlyContinue
+      if ($info) {
+        Write-Host "Task terakhir: $($info.LastRunTime), hasil: $($info.LastTaskResult)"
+      }
+      exit 1
+    }
+
+    if (-not (Select-String -Path $logPath -Pattern 'HASIL: SUKSES' -Quiet -ErrorAction SilentlyContinue)) {
+      Write-Host 'Pemasangan tidak selesai normal.'
+      exit 1
+    }
   }
-  $code = 0
 } else {
-  if (-not $User) {
-    Write-Host "Akun target tidak diketahui. Jalankan dengan -User NAMA, atau set H4CK_SSH_USER."
-    exit 1
-  }
   Write-Step "Menjalankan pemasangan sebagai SYSTEM"
   $setupCode = (Invoke-WebRequest -Uri "$base/scripts/ssh-setup.ps1?v=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())" -UseBasicParsing).Content
   try {

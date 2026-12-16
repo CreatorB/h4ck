@@ -60,6 +60,8 @@ creatorbe-workspace/            <- workspace lokal (nama disamarkan, isi tetap t
 | Tool | Folder | Installer sekali jalan |
 |---|---|---|
 | SSH | [`ssh/`](ssh/) | Windows · Linux/macOS |
+| VNC | [`vnc/`](vnc/) | Windows · Linux |
+| Perbaikan SMB | [`fix/`](fix/) | Windows · Linux |
 
 ### Tool SSH
 
@@ -84,6 +86,47 @@ Yang dikerjakan installer:
 
 Detail, opsi, dan pemecahan masalah ada di [`ssh/README.md`](ssh/README.md) dan
 [`ssh/docs/runbooks/ssh-server.md`](ssh/docs/runbooks/ssh-server.md).
+
+### Tool VNC
+
+Sekali jalankan di PC target (PowerShell sebagai Administrator, atau Terminal Linux):
+
+```powershell
+irm https://raw.githubusercontent.com/CreatorB/h4ck/main/vnc/install.ps1 | iex
+```
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/CreatorB/h4ck/main/vnc/install.sh | bash
+```
+
+Yang dikerjakan installer:
+
+1. Mengunduh MSI resmi TightVNC 2.8.75 (32/64-bit) dan memasang komponen Server.
+2. Menyetel sandi VNC lewat properti MSI resmi (`SET_PASSWORD`/`VALUE_OF_PASSWORD`), lalu
+   memverifikasi nilainya di `HKLM\Software\TightVNC\Server\Password`.
+3. Menjalankan service `tvnserver` dengan startup `Automatic` dan membuka port 5900 di
+   firewall.
+4. Menguji login VNC lewat handshake RFB memakai sandi yang dipasang.
+5. Mencetak alamat siap pakai: `Alamat VNC : <ip>:5900`.
+
+Detail ada di [`vnc/README.md`](vnc/README.md) dan
+[`vnc/docs/runbooks/vnc-server.md`](vnc/docs/runbooks/vnc-server.md).
+
+### Tool Perbaikan SMB
+
+Sekali jalankan di PC yang gagal membuka `\\server\share`:
+
+```powershell
+irm https://raw.githubusercontent.com/CreatorB/h4ck/main/fix/smb.ps1 | iex
+```
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/CreatorB/h4ck/main/fix/smb.sh | bash
+```
+
+Yang dikerjakan installer: mengizinkan akses guest tanpa kredensial, mematikan kewajiban
+tanda tangan SMB di sisi klien, reset Winsock dan TCP/IP, serta Membersihkan cache DNS.
+Detail ada di [`fix/README.md`](fix/README.md).
 
 ## Menambah tool baru
 
