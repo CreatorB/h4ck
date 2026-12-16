@@ -35,6 +35,7 @@ Status, task, laporan, dan rahasia aplikasi ini dicatat di `../../work/`, bukan 
 | `web/install.ps1` | Penyiapan berkas untuk unggah lewat cPanel File Manager atau FTP. |
 | `web/docs/runbooks/web-terminal.md` | Runbook web terminal: pasang, pakai, ganti sandi, hapus. |
 | `web/docs/runbooks/web-share.md` | Runbook WebDAV: petakan ke drive Windows, buka di Office, batasannya. |
+| `web/docs/runbooks/uji-lokal.md` | Runbook uji lokal: server PHP bawaan + drive WebDAV di PC sendiri. |
 | `fix/smb.sh` | Entry point bash: Windows diarahkan ke `smb.ps1`, Linux menampilkan padanan manual. |
 
 ## Perintah

@@ -160,6 +160,12 @@ fi
   printf '%s\n' "$BLOCK_START"
   printf '%s\n' "Options -Indexes"
   printf '%s\n' "SetEnv H4CK_DAV_ROOT \"$SHARE_DIR_PHP\""
+  if [ -n "$PASSWORD" ]; then
+    printf '%s\n' "SetEnv H4CK_WEB_PASS \"$PASSWORD\""
+  fi
+  if [ -n "$DAV_PASSWORD" ]; then
+    printf '%s\n' "SetEnv H4CK_DAV_PASS \"$DAV_PASSWORD\""
+  fi
   if [ -n "$ALLOW_IPS" ]; then
     printf '%s\n' "<Files \"$CONSOLE_NAME\">"
     printf '%s\n' "  Require ip $ALLOW_IPS"

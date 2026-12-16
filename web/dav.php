@@ -10,6 +10,7 @@ if ($h4ckDavPass === false || $h4ckDavPass === '') {
 if ($h4ckDavPass === false || $h4ckDavPass === '') {
     $h4ckDavPass = $h4ckDavDefaultPass;
 }
+$h4ckDavPassUnset = ($h4ckDavPass === 'GANTI-SANDI-INI');
 $h4ckDavRootEnv = $_SERVER['H4CK_DAV_ROOT'] ?? getenv('H4CK_DAV_ROOT');
 if ($h4ckDavRootEnv === false || $h4ckDavRootEnv === '') {
     $h4ckDavRootFile = dirname(__DIR__) . '/.h4ck-dav-root';
@@ -70,9 +71,9 @@ function h4ckDavFail(int $code, string $message): void
     exit;
 }
 
-function h4ckDavAuthenticate(string $expected, string $defaultPass): void
+function h4ckDavAuthenticate(string $expected, bool $unset): void
 {
-    if ($expected === $defaultPass) {
+    if ($unset) {
         error_log('h4ck dav: sandi belum diatur, permintaan ditolak');
         header('Content-Type: text/plain; charset=utf-8');
         header('Warning: 199 h4ck "Sandi WebDAV belum diatur"');
@@ -291,7 +292,7 @@ function h4ckDavListing(string $path, array $segments): string
         . '<table><tr><th>Nama</th><th>Ukuran</th><th>Diubah</th></tr>' . $rows . '</table></body></html>';
 }
 
-h4ckDavAuthenticate($h4ckDavPass, $h4ckDavDefaultPass);
+h4ckDavAuthenticate($h4ckDavPass, $h4ckDavPassUnset);
 
 header('DAV: 1,2');
 header('MS-Author-Via: DAV');

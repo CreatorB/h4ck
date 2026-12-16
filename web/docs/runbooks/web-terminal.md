@@ -14,6 +14,33 @@ curl -fsSL https://raw.githubusercontent.com/CreatorB/h4ck/main/web/install.sh |
 Tanpa cPanel Terminal: pakai `web/install.ps1` di PC sendiri, lalu unggah isi foldernya
 ke `public_html` lewat File Manager atau FTP.
 
+## 1b. Hosting tanpa terminal (cPanel File Manager atau FTP)
+
+Kalau hosting tidak memberi shell sama sekali, siapkan berkasnya dari PC sendiri lalu
+unggah lewat File Manager:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File web/install.ps1 -Dir C:\temp\webroot `
+  -Share /home/akun-kamu/share -Password 'sandi-terminal' -DavPassword 'sandi-dav'
+```
+
+Di hosting:
+
+1. Buat folder share di luar `public_html` lewat File Manager (contoh `~/share`).
+2. Unggah tiga berkas dari `C:\temp\webroot` ke `public_html`: `terminal.php`,
+   `dav.php`, dan `.htaccess`.
+3. Buka `https://domain-kamu/terminal.php` dan masuk dengan sandi yang dipakai di
+   langkah 1.
+
+Isi `.htaccess` hasil installer sudah berisi `SetEnv` untuk kedua sandi dan untuk
+folder share, jadi tidak perlu mengedit berkas PHP. Apache tidak melayani berkas
+`.htaccess` lewat HTTP, tapi isinya tetap tersimpan di dalam `public_html`; kalau
+paling aman, pindahkan sandinya ke berkas `.h4ck-web-pass` dan `.h4ck-dav-pass` di luar
+`public_html` lalu hapus dua baris `SetEnv` itu.
+
+Kalau hosting tidak punya File Manager tetapi punya FTP, unggah tiga berkas yang sama
+lewat FTP.
+
 ## 2. Ganti sandi
 
 Sandi dibaca berurutan dari environment `H4CK_WEB_PASS`, berkas `.h4ck-web-pass` di luar

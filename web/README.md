@@ -14,6 +14,7 @@ Excel/WPS/LibreOffice di PC pengguna, seperti memakai folder berbagi Windows.
 | `install.ps1` | Penyiapan berkas untuk diunggah lewat cPanel File Manager atau FTP. |
 | `docs/runbooks/web-terminal.md` | Runbook web terminal: pasang, pakai, ganti sandi, hapus. |
 | `docs/runbooks/web-share.md` | Runbook WebDAV: petakan ke drive Windows, buka di Excel/WPS/LibreOffice, batasannya. |
+| `docs/runbooks/uji-lokal.md` | Runbook uji lokal: jalankan server PHP bawaan, petakan drive WebDAV di PC sendiri. |
 
 ## Pemasangan
 
@@ -98,6 +99,8 @@ php -l terminal.php
 php -l dav.php
 bash install.sh --dry-run --dir /tmp/webroot
 ```
+
+Uji lengkap di PC sendiri (tanpa hosting): `web/docs/runbooks/uji-lokal.md`.
 
 Uji cepat dengan server bawaan PHP:
 

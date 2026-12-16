@@ -104,6 +104,8 @@ try {
     }
   }
   $block = @($blockStart, 'Options -Indexes', 'SetEnv H4CK_DAV_ROOT "' + $shareRoot + '"')
+  if ($Password) { $block += 'SetEnv H4CK_WEB_PASS "' + $Password + '"' }
+  if ($DavPassword) { $block += 'SetEnv H4CK_DAV_PASS "' + $DavPassword + '"' }
   if ($AllowIp.Count -gt 0) {
     $block += @('<Files "' + $ConsoleName + '">', '  Require ip ' + ($AllowIp -join ' '), '</Files>')
     $block += @('<Files "' + $DavName + '">', '  Require ip ' + ($AllowIp -join ' '), '</Files>')
