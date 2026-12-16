@@ -62,6 +62,7 @@ creatorbe-workspace/            <- workspace lokal (nama disamarkan, isi tetap t
 | SSH | [`ssh/`](ssh/) | Windows · Linux/macOS |
 | VNC | [`vnc/`](vnc/) | Windows · Linux |
 | Perbaikan SMB | [`fix/`](fix/) | Windows · Linux |
+| Web terminal + share WebDAV | [`web/`](web/) | Hosting cPanel/Linux · Windows |
 
 ### Tool SSH
 
@@ -129,6 +130,27 @@ mematikan kewajiban tanda tangan SMB di sisi klien, reset Winsock dan TCP/IP, se
 Membersihkan cache DNS. Akses tanpa kredensial juga butuh sisi server siap: jalankan
 `smb.ps1 -ServerMode -ShareName 'Server File'` di PC yang holds folder.
 Detail ada di [`fix/README.md`](fix/README.md).
+
+### Tool Web Terminal + Share WebDAV
+
+Untuk shared hosting yang memblokir SSH: shell web untuk administration, plus folder
+sharing WebDAV sehingga file bisa dibuka dan diedit dari Excel/WPS/LibreOffice seperti
+folder berbagi Windows.
+
+Di shell hosting (cPanel Terminal):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/CreatorB/h4ck/main/web/install.sh | bash -- --dir ~/public_html
+```
+
+Di PC sendiri (Windows), lalu unggah isi foldernya ke `public_html`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File web/install.ps1 -Dir C:\temp\webroot
+```
+
+Ganti sandi sebelum dipakai, dan hapus berkasnya dari hosting setelah selesai.
+Detail ada di [`web/README.md`](web/README.md).
 
 ## Menambah tool baru
 

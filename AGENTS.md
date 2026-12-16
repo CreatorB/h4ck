@@ -28,6 +28,13 @@ Status, task, laporan, dan rahasia aplikasi ini dicatat di `../../work/`, bukan 
 | `vnc/docs/runbooks/vnc-server.md` | Prosedur per platform, pemecahan masalah, checklist QA. |
 | `fix/` | Tool perbaikan SMB: atur akses guest, tanda tangan SMB, reset Winsock dan TCP/IP. |
 | `fix/smb.ps1` | Implementasi Windows (butuh Administrator). |
+| `web/` | Tool web terminal + folder sharing WebDAV untuk shared hosting tanpa SSH. |
+| `web/terminal.php` | Shell web: login, `cd` persisten, history, helper Composer/Git/Artisan. |
+| `web/dav.php` | Server WebDAV tanpa dependency: PROPFIND/GET/HEAD/PUT/DELETE/MKCOL/COPY/MOVE/LOCK/UNLOCK. |
+| `web/install.sh` | Pemasangan di shell hosting Linux (cPanel Terminal), dengan `--dry-run`. |
+| `web/install.ps1` | Penyiapan berkas untuk unggah lewat cPanel File Manager atau FTP. |
+| `web/docs/runbooks/web-terminal.md` | Runbook web terminal: pasang, pakai, ganti sandi, hapus. |
+| `web/docs/runbooks/web-share.md` | Runbook WebDAV: petakan ke drive Windows, buka di Office, batasannya. |
 | `fix/smb.sh` | Entry point bash: Windows diarahkan ke `smb.ps1`, Linux menampilkan padanan manual. |
 
 ## Perintah
@@ -48,6 +55,9 @@ powershell -ExecutionPolicy Bypass -File ssh/scripts/ssh-setup.ps1
 bash vnc/scripts/vnc-setup.sh --dry-run
 powershell -ExecutionPolicy Bypass -File vnc/scripts/vnc-setup.ps1 -DryRun
 powershell -ExecutionPolicy Bypass -File fix/smb.ps1 -DryRun
+# uji tool web tanpa mengubah apa pun:
+bash web/install.sh --dry-run --dir /tmp/webroot
+php -l web/terminal.php && php -l web/dav.php
 ```
 
 ## Jebakan
@@ -77,6 +87,12 @@ powershell -ExecutionPolicy Bypass -File fix/smb.ps1 -DryRun
 - Akses `\\server\share` tanpa kredensial butuh dua sisi: klien
   (`EnableInsecureGuestLogons=1`) dan server (`RestrictNullSessAccess=0` di
   `LanmanServer\Parameters` **dan** `Control\Lsa`).
+- WebDAV di `web/dav.php` tidak mengunci berkas: dua orang mengedit berkas sama
+  saling menimpa. Jangan menjanjikan fitur seperti folder berbagi Windows.
+- Pemetaan WebDAV ke drive Windows butuh service `WebClient` dan `BasicAuthLevel=2`
+  kalau hosting tidak memakai HTTPS.
+- Server bawaan PHP menormalisasi path, jadi uji path traversal harus lewat router
+  yang meneruskan path mentah.
 
 ## Git
 
