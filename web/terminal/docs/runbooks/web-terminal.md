@@ -90,6 +90,11 @@ Setelah itu tombol **⟳ Update** di halaman terminal cukup diklik. Yang terjadi
    atau `H4CK_REPO_BRANCH`).
 2. `web/terminal/terminal.php` dari clone disalin ke berkas yang sedang dipakai.
 
+Sandi di dalam berkas ikut dibawa ke berkas baru: kalau `H4CK_WEB_PASS` tidak ada,
+tombol Update membaca sandi dari berkas yang sedang dipakai lalu menuliskannya ke
+`terminal.php` yang baru. Kalau `H4CK_WEB_PASS` terpasang, berkasnya tidak disentuh
+(pangan env yang dipakai).
+
 Kalau berkas di `public_html` dibuat sebagai symlink ke clone, `git pull` sudah cukup
 tanpa perlu menyalin:
 

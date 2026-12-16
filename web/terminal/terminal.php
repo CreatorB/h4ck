@@ -365,16 +365,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['h4ck_update'])) {
         }
         $h4ckSource = $h4ckRepoDir . '/web/terminal/terminal.php';
         $h4ckTarget = (string) ($_SERVER['SCRIPT_FILENAME'] ?? '');
+        $h4ckEnvPass = $_SERVER['H4CK_WEB_PASS'] ?? getenv('H4CK_WEB_PASS');
+        $h4ckKeepPass = '';
+        if (($h4ckEnvPass === false || $h4ckEnvPass === '') && $h4ckTarget !== '' && is_file($h4ckTarget)) {
+            $h4ckCurrent = (string) @file_get_contents($h4ckTarget);
+            if (preg_match('/\\$h4ckPass\\s*=\\s*\'([^\']*)\';/', $h4ckCurrent, $h4ckMatch)
+                && $h4ckMatch[1] !== '' && $h4ckMatch[1] !== 'GANTI-SANDI-INI') {
+                $h4ckKeepPass = $h4ckMatch[1];
+            }
+        }
         if (!is_file($h4ckSource)) {
             $h4ckLines[] = 'Berkas sumber tidak ada: ' . $h4ckSource;
         } elseif ($h4ckTarget === '') {
             $h4ckLines[] = 'Tidak tahu lokasi berkas ini di server.';
         } elseif (is_link($h4ckTarget)) {
             $h4ckLines[] = 'Berkas ini tertaut ke repo, jadi git pull sudah memperbarui isinya.';
-        } elseif (@copy($h4ckSource, $h4ckTarget)) {
-            $h4ckLines[] = 'Berkas terminal diperbarui dari ' . $h4ckSource;
         } else {
-            $h4ckLines[] = 'Gagal menulis ' . $h4ckTarget . ' (cek hak tulis folder web).';
+            $h4ckContent = @file_get_contents($h4ckSource);
+            if ($h4ckContent === false) {
+                $h4ckLines[] = 'Gagal membaca ' . $h4ckSource;
+            } else {
+                if ($h4ckKeepPass !== '') {
+                    $h4ckContent = preg_replace(
+                        '/\\$h4ckPass\\s*=\\s*\'GANTI-SANDI-INI\';/',
+                        '$h4ckPass = ' . var_export($h4ckKeepPass, true) . ';',
+                        $h4ckContent,
+                        1
+                    );
+                    $h4ckLines[] = 'Sandi dari berkas lama dibawa ke berkas baru.';
+                }
+                if (@file_put_contents($h4ckTarget, $h4ckContent) === false) {
+                    $h4ckLines[] = 'Gagal menulis ' . $h4ckTarget . ' (cek hak tulis folder web).';
+                } else {
+                    $h4ckLines[] = 'Berkas terminal diperbarui dari ' . $h4ckSource;
+                }
+            }
         }
     }
     header('Content-Type: text/plain; charset=utf-8');
