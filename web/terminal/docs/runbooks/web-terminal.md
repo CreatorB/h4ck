@@ -74,7 +74,26 @@ Selama sandi masih bawaan, halaman terminal menampilkan pita merah peringatan.
 4. Kolom GitHub menyimpan user dan token di sesi server (bukan di berkas), dipakai
    `git clone`/`git push` lewat HTTPS.
 
-## 4. Setelah selesai
+## 4. Update dari GitHub
+
+1. Di halaman terminal klik **⟳ Cek versi**. Browser membandingkan versi terpasang
+   dengan berkas terbaru di GitHub (server hosting tidak perlu bisa keluar ke internet,
+   yang menentukan adalah browser).
+2. Kalau ada versi baru, tautan unduh muncul. Unduh di browser, lalu unggah berkas itu
+   ke hosting lewat File Manager untuk menggantikan berkas lama.
+3. Refresh halaman terminal.
+
+Supaya sandi tidak hilang setiap update, pasang sandi di luar berkas:
+
+| Cara | Isi |
+|---|---|
+| `.htaccess` di `public_html` | `SetEnv H4CK_WEB_PASS "sandi-kamu"` |
+| berkas `.h4ck-web-pass` satu level di luar `public_html` | satu baris sandi |
+
+Kalau sandinya masih diedit di dalam `terminal.php`, berkas hasil update akan
+mengembalikan sandi ke bawaan.
+
+## 5. Setelah selesai
 
 1. Hapus `terminal.php` dari hosting.
 2. Hapus berkas sandi `.h4ck-web-pass` dan `.h4ck-dav-pass`.

@@ -67,6 +67,13 @@ nama bebas dan sandi WebDAV.
 LibreOffice bisa melihat berkas Windows yang terkunci Office sebagai `.~lock.nama#`
 di folder share; hapus berkas itu kalau Office sudah menutup dokumennya.
 
+## Update dari GitHub
+
+Unduh `dav.php` terbaru dari repo, lalu unggah ke hosting untuk menggantikan berkas
+lama. Folder share dan sandi tidak berubah karena keduanya dibaca dari berkas
+`.h4ck-dav-root` dan `.h4ck-dav-pass` (atau `SetEnv` di `.htaccess`) di luar berkas
+`dav.php` sendiri.
+
 ## Batasan yang harus disepakati pemakai
 
 | Batas | Artinya |
