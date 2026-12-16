@@ -14,6 +14,7 @@ Perbaiki akses folder berbagi Windows (SMB) dari mesin ini.
 
   --dry-run               tampilkan rencana, jangan mengubah apa pun
   --skip-network-reset    lewati reset Winsock dan TCP/IP
+  --test-path UNC         uji akses ke folder berbagi, mis. //server/share
   -h, --help              tampilkan bantuan ini
 EOF
 }
@@ -34,6 +35,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) DRY_RUN=1; shift ;;
     --skip-network-reset) PASSTHROUGH+=(-SkipNetworkReset); shift ;;
+    --test-path) PASSTHROUGH+=(-TestPath "$2"); shift 2 ;;
     -h|--help) usage; exit 0 ;;
     *) die "Opsi tidak dikenal: $1" ;;
   esac

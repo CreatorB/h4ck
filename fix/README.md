@@ -46,6 +46,17 @@ Langkah 3 sampai 5 membuat Windows perlu restart agar berlaku penuh.
 |---|---|
 | `--dry-run` | Menampilkan rencana tanpa mengubah apa pun. |
 | `--skip-network-reset` | Lewati reset Winsock dan TCP/IP (butuh restart tidak langsung). |
+| `--test-path UNC` | Setelah perbaikan, uji akses nyata ke folder berbagi (mis. `\\192.168.50.100\Server File`) dan cetak isinya. |
+
+Contoh sekaligus memperbaiki lalu menguji:
+
+```powershell
+irm https://raw.githubusercontent.com/CreatorB/h4ck/main/fix/smb.ps1 | iex
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File smb.ps1 -TestPath '\\192.168.50.100\Server File'
+```
 
 ## Di Linux
 

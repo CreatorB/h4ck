@@ -2,6 +2,7 @@ param(
   [switch]$DryRun,
   [switch]$SkipNetworkReset,
   [switch]$Elevated,
+  [string]$TestPath = "",
   [string]$Branch = "main"
 )
 
@@ -15,6 +16,7 @@ $failures = New-Object System.Collections.Generic.List[string]
 if ($env:H4CK_SMB_BRANCH) { $Branch = $env:H4CK_SMB_BRANCH }
 if ($env:H4CK_SMB_DRY_RUN -eq '1') { $DryRun = $true }
 if ($env:H4CK_SMB_SKIP_NETWORK_RESET -eq '1') { $SkipNetworkReset = $true }
+if ($env:H4CK_SMB_TEST_PATH) { $TestPath = $env:H4CK_SMB_TEST_PATH }
 
 function Test-Admin {
   $id = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -58,6 +60,7 @@ if (-not (Test-Admin) -and -not $DryRun) {
   $env:H4CK_SMB_BRANCH = $Branch
   $env:H4CK_SMB_DRY_RUN = if ($DryRun) { '1' } else { '' }
   $env:H4CK_SMB_SKIP_NETWORK_RESET = if ($SkipNetworkReset) { '1' } else { '' }
+  $env:H4CK_SMB_TEST_PATH = $TestPath
   $scriptPath = $PSCommandPath
   $tempCopy = $false
   if (-not $scriptPath) {
@@ -83,6 +86,7 @@ if (-not (Test-Admin) -and -not $DryRun) {
     $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f $scriptPath), '-Elevated')
     $argList += @('-Branch', ('"{0}"' -f $Branch))
     if ($SkipNetworkReset) { $argList += '-SkipNetworkReset' }
+    if ($TestPath) { $argList += @('-TestPath', ('"{0}"' -f $TestPath)) }
     $proc = Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $argList -Wait -PassThru
     exit $proc.ExitCode
   } catch {
@@ -137,6 +141,18 @@ if (-not $DryRun) {
     Write-Host "$guestName : $value"
   } catch {
     Write-Warn "Nilai $guestName tidak terbaca: $($_.Exception.Message)"
+  }
+}
+
+if ($TestPath) {
+  Write-Step "Menguji akses ke $TestPath"
+  try {
+    $items = @(Get-ChildItem -Path $TestPath -ErrorAction Stop | Select-Object -First 5)
+    Write-Host "Akses OK: $TestPath terbaca, contoh isi:"
+    foreach ($i in $items) { Write-Host "  - $($i.Name)" }
+  } catch {
+    Write-Warn "Gagal akses $TestPath : $($_.Exception.Message)"
+    Write-Warn 'Bila PC baru saja diperbaiki, restart PC lalu ulangi tes ini.'
   }
 }
 
