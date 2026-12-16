@@ -25,9 +25,24 @@ function h4ckSetupFail(string $message): void
 
 function h4ckSetupFetch(string $url): ?string
 {
-    $context = stream_context_create(['http' => ['timeout' => 30, 'user_agent' => 'h4ck-setup']]);
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 30);
+        curl_setopt($ch, CURLOPT_USERAGENT, 'h4ck-setup');
+        $body = curl_exec($ch);
+        $error = curl_error($ch);
+        curl_close($ch);
+        if (is_string($body) && $body !== '') {
+            return $body;
+        }
+        error_log('h4ck setup: unduhan lewat curl gagal: ' . $error);
+    }
+    $context = stream_context_create(['http' => ['timeout' => 30, 'user_agent' => 'h4ck-setup', 'ignore_errors' => true]]);
     $body = @file_get_contents($url, false, $context);
     if ($body === false || $body === '') {
+        error_log('h4ck setup: unduhan lewat file_get_contents gagal: ' . $url);
         return null;
     }
     return (string) $body;
@@ -156,6 +171,7 @@ if ($h4ckDone) {
     echo '<label>Batasi akses ke IP (opsional, pisahkan dengan spasi)</label><input type="text" name="allow_ip" placeholder="203.0.113.7 198.51.100.0/24">';
     echo '<label>Nama berkas WebDAV</label><input type="text" name="dav_name" value="dav.php">';
     echo '<label>Sumber unduhan (biarkan kalau memakai branch main)</label><input type="text" name="base" value="' . h4ckSetupEscape($h4ckDefaultBase) . '">';
+    echo '<label>Cadangan: unggah ' . h4ckSetupEscape('dav.php') . ' kalau unduhan dari GitHub gagal</label><input type="file" name= + fname_field + >';
     echo '<button type="submit">PASANG</button>';
     echo '</form>';
     echo '<p style="color:#888">Kalau halaman ini terlihat di publik tanpa sengaja, hapus berkas setup.php dari hosting.</p>';

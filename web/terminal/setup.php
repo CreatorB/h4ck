@@ -25,9 +25,24 @@ function h4ckSetupFail(string $message): void
 
 function h4ckSetupFetch(string $url): ?string
 {
-    $context = stream_context_create(['http' => ['timeout' => 30, 'user_agent' => 'h4ck-setup']]);
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 30);
+        curl_setopt($ch, CURLOPT_USERAGENT, 'h4ck-setup');
+        $body = curl_exec($ch);
+        $error = curl_error($ch);
+        curl_close($ch);
+        if (is_string($body) && $body !== '') {
+            return $body;
+        }
+        error_log('h4ck setup: unduhan lewat curl gagal: ' . $error);
+    }
+    $context = stream_context_create(['http' => ['timeout' => 30, 'user_agent' => 'h4ck-setup', 'ignore_errors' => true]]);
     $body = @file_get_contents($url, false, $context);
     if ($body === false || $body === '') {
+        error_log('h4ck setup: unduhan lewat file_get_contents gagal: ' . $url);
         return null;
     }
     return (string) $body;
@@ -80,8 +95,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $h4ckFallback = str_replace('/main/', '/dev/', $h4ckBase);
             $h4ckConsole = h4ckSetupFetch($h4ckFallback . '/' . rawurlencode($h4ckConsoleName));
         }
+        if (($h4ckConsole === null || strpos($h4ckConsole, '<?php') !== 0) && isset($_FILES['console_file']) && $_FILES['console_file']['error'] === UPLOAD_ERR_OK) {
+            $uploaded = @file_get_contents($_FILES['console_file']['tmp_name']);
+            if (is_string($uploaded) && strpos($uploaded, '<?php') === 0) {
+                $h4ckConsole = $uploaded;
+            }
+        }
         if ($h4ckConsole === null || strpos($h4ckConsole, '<?php') !== 0) {
-            $h4ckError = 'Gagal mengunduh ' . $h4ckConsoleName . ' dari ' . $h4ckBase . '. Periksa alamat sumbernya.';
+            $h4ckError = 'Gagal mengunduh ' . $h4ckConsoleName . ' dari ' . $h4ckBase . '. '
+                . 'Kalau hosting memblokir koneksi ke luar, unggah ' . $file_label . ' lewat kolom cadangan di bawah.';
         } elseif (@file_put_contents($h4ckWebRoot . '/' . $h4ckConsoleName, $h4ckConsole) === false) {
             $h4ckError = 'Gagal menulis ' . $h4ckConsoleName;
         } else {
@@ -140,6 +162,7 @@ if ($h4ckDone) {
     echo '<label>Batasi akses ke IP (opsional, pisahkan dengan spasi)</label><input type="text" name="allow_ip" placeholder="203.0.113.7 198.51.100.0/24">';
     echo '<label>Nama berkas terminal</label><input type="text" name="console_name" value="terminal.php">';
     echo '<label>Sumber unduhan (biarkan kalau memakai branch main)</label><input type="text" name="base" value="' . h4ckSetupEscape($h4ckDefaultBase) . '">';
+    echo '<label>Cadangan: unggah ' . h4ckSetupEscape('terminal.php') . ' kalau unduhan dari GitHub gagal</label><input type="file" name= + fname_field + >';
     echo '<button type="submit">PASANG</button>';
     echo '</form>';
     echo '<p style="color:#888">Kalau halaman ini terlihat di publik tanpa sengaja, hapus berkas setup.php dari hosting.</p>';

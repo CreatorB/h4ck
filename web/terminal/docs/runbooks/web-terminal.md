@@ -35,6 +35,14 @@ dengan sandi pilihan mereka. Ganti kunci dengan apa pun yang kamu mau.
 
 Kalau hosting punya FTP tapi tidak File Manager, unggah `setup.php` lewat FTP saja.
 
+Kalau hosting memblokir koneksi keluar ke GitHub, formulirnya gagal mengunduh. Dua jalan
+keluar:
+
+1. Kolom cadangan di formulir: unggah `terminal.php` (dari repo ini) saat menekan PASANG.
+2. Unggah `terminal.php` langsung ke `public_html`, lalu edit satu baris di dalamnya:
+   cari `GANTI-SANDI-INI` dan ganti dengan sandi kamu. Pita peringatan merah di halaman
+   terminal hilang setelah sandi diganti.
+
 ## 2. Ganti sandi
 
 Sandi dibaca berurutan dari environment `H4CK_WEB_PASS`, berkas `.h4ck-web-pass` di luar
