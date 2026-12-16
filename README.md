@@ -1,14 +1,18 @@
 # 
 
 > **Repo ini sekedar showcase.** Yang utama berisi **HELPER** untuk membantu menyelesaikan
-> beberapa tujuan, contohnya — `ssh/` untuk memasang server SSH sekali jalan dari GitHub, `**/` dan
-> lain lain tidak bisa saya publish. Yang kedua adalah **AGENTIC AI** bagaimana meng-orkestra-sikan AI
+> beberapa tujuan, contohnya — `ssh/` untuk memasang server SSH sekali jalan dari GitHub dan banyak lagi,
+> walaupun sebagian kecil saja yang terpublish.
+> 
+> Adapun yang kedua adalah **AGENTIC AI** bagaimana meng-orkestra-sikan AI
 > secara rapi versi saya, walaupun sekedar clue, tapi saya rasa sudah cukup mewakili, inshaAllah.
 
 ## Clue: AGENTIC AI
 
 ```
-# master agentic tiap memulai proyek selalu melakukan strukturisasi global config aturan baku keseluruhan proyek
+// STRUKTUR AGENTIC 
+// master init yg melakukan strukturisasi global config aturan baku keseluruhan proyek
+
 my-agents/                      <- repo lokal: template & perkakas (tidak dipublik)
 ├── template/                   <- kerangka yang disalin ke tiap proyek
 │   ├── AGENTS.md               <- aturan baku
@@ -17,7 +21,9 @@ my-agents/                      <- repo lokal: template & perkakas (tidak dipubl
 ├── docs/runbooks/              <- prosedur yang dibaca saat dibutuhkan
 └── work/                       <- status, task, laporan, secrets
 
-# dan ini lokal config sesuai preferensi masing masing proyek, biasanya saya buat 1 perusahaan sebagai 1 workspace
+// SAMPLE PROYEK HASIL INIT
+// biasanya saya buat 1 perusahaan sebagai 1 workspace
+
 creatorbe-workspace/            <- workspace lokal (nama disamarkan, isi tetap terpisah)
 ├── AGENTS.md                   <- aturan lintas aplikasi dalam 1 perusahaan/server/group
 ├── CLAUDE.md
@@ -41,19 +47,20 @@ creatorbe-workspace/            <- workspace lokal (nama disamarkan, isi tetap t
 - `AGENTS.md` adalah **kontrak kerja** yang dibaca agen apa pun (Claude Code, Codex, OpenCode,
   Cursor): aturan, perintah yang benar, jebakan, dan alur `work/`. Satu sumber, semua alat.
 - `CLAUDE.md` cuma **satu baris** penunjuk `@AGENTS.md`, supaya Claude Code memuat aturan yang
-  sama tanpa duplikasi dan tanpa dua versi yang berbeda.
+  sama tanpa duplikasi dan tanpa dua versi yang berbeda, jadi semua AI Coding Agent bisa baca dengan baik.
 - `work/` adalah **memori kerja** (status, task, laporan, keputusan). Tanpa itu, tiap sesi
   baru mulai dari nol dan hasil eksperimen lama hilang. (bahkan bisa memiliki banyak profile claude berbeda dalam 1 env, claudeMinimax, claudeMax, claudePro, putus sesi dan resume dari model lain karena yang terpenting itu context)
-- `skill`, saya sendiri penganut general skill supaya tidak menjadikan tembok pembatas, kecuali ketika pengerjaan model AI mulai bias dan habis waktu untuk mencari referensi, kita bantu mereferensikan senjata yang tepat dari pengalaman kita sebelumnya.
+- `skill`, saya sendiri penganut no skill supaya tidak menjadikan tembok pembatas, kecuali ketika pengerjaan model AI mulai bias dan habis waktu untuk mencari referensi, kita bantu mereferensikan senjata yang tepat dari pengalaman kita sebelumnya.
+- Selebihnya selalu uptodate, saat proyek ini dibuat saya sudah menggunakan herdr kisaran 2 bulanan lalu dan 4 profile claude cli dengan custom model dimana tiap mulai sesi sudah jalan beberapa plugin untuk menghemat token.
 
 ## 
 
 > *Adaptif bukan adiktif,*
-> *yang tertinggal tidak akan berkembang*
-> *dan yang bergantung akan terkekang.*
+> *yang tertinggal berpotensi tidak berkembang*
+> *dan yang bergantung bisa jadi terkungkung.*
 >
-> "Dan Allah mencintai apabila seseorang mengerjakan sesuatu secara
-> profesional" — jadi lakukan sebaik mungkin, kuasai dan optimalisasi.
+> "Dan Allah mencintai apabila seseorang mengerjakan suatu amalan/pekerjaan secara
+> profesional" — lakukan sebaik mungkin, kuasai dan optimalisasi.
 
 ## Tool
 

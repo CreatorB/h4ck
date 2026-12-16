@@ -13,6 +13,8 @@ if ($h4ckPass === false || $h4ckPass === '') {
 }
 define('PASS', $h4ckPass);
 define('PASS_IS_DEFAULT', $h4ckPass === 'GANTI-SANDI-INI');
+define('H4CK_TERMINAL_VERSION', '13.1');
+define('H4CK_TERMINAL_SOURCE', 'https://raw.githubusercontent.com/CreatorB/h4ck/main/web/terminal/terminal.php');
 
 function h4ckWebHome(): string
 {
@@ -53,7 +55,7 @@ input[type=submit]{background:#0f0;color:#000;border:none;padding:15px 30px;font
 </head>
 <body>
 <div class="box">
-  <h2>⚡ Terminal v13.0</h2>
+  <h2>⚡ Terminal v<?= h(H4CK_TERMINAL_VERSION) ?></h2>
   <form method="post">
     <input type="password" name="p" autofocus placeholder="password">
     <input type="submit" value="LOGIN">
@@ -709,6 +711,7 @@ body{background:#1a1a1a;color:#ccc;font:15px/1.5 'Courier New',monospace;height:
   #current-dir{width:100%}
 }
 #passwarn{background:#5a1b1b;color:#ffd7d7;padding:10px 20px;font-size:13px;line-height:1.5;border-bottom:1px solid #7a2a2a}
+#version-msg{margin:0 20px 10px;padding:8px 12px;font-size:13px;border:1px solid #444;background:#202020;color:#9cf;display:none}
 #passwarn code{color:#fff}
 </style>
 </head>
@@ -721,8 +724,10 @@ body{background:#1a1a1a;color:#ccc;font:15px/1.5 'Courier New',monospace;height:
     <span id="dir-title"><?= h($_SESSION['cwd']) ?>$</span>
     <div id="node-info"><?= h(getPromptNodeInfo()) ?></div>
   </div>
+  <a href="#" id="version-link" onclick="return false;">⟳ Cek versi</a>
   <a href="?logout=1">❌ Logout</a>
 </div>
+<div id="version-msg"></div>
 
 <div id="gitbar">
   <input id="git_username" type="text" placeholder="GitHub Username" value="<?= h($_SESSION['git_username'] ?? '') ?>">
@@ -733,7 +738,7 @@ body{background:#1a1a1a;color:#ccc;font:15px/1.5 'Courier New',monospace;height:
 </div>
 
 <div id="output">
-  <div class="line-block"><span class="sys-text">Terminal v13.0 | <?= date('d/m/Y H:i:s') ?> | PHP <?= h(PHP_VERSION) ?> | <?= h(get_current_user()) ?></span></div>
+  <div class="line-block"><span class="sys-text">Terminal v<?= h(H4CK_TERMINAL_VERSION) ?> | <?= date('d/m/Y H:i:s') ?> | PHP <?= h(PHP_VERSION) ?> | <?= h(get_current_user()) ?></span></div>
   <div class="line-block"><span class="sys-text"><?= h(getPromptNodeInfo()) ?> | PATH Node diinject otomatis ke shell command.</span></div>
   <div class="line-block"><span class="sys-text">Built-in: cd, pwd, node-versions, use node20, node-check, where-app, install-prod, prisma-prod, seed-prod, build-prod, deploy-first-lite, deploy-update-lite, make-serverjs, start-hint</span></div>
   <div class="line-block sys-text">──────────────────────────────────────────────────────────────</div>
@@ -754,6 +759,10 @@ const currentDir = document.getElementById('current-dir');
 const gitStatus = document.getElementById('gitStatus');
 const nodeInfo = document.getElementById('node-info');
 let history = [], hIdx = -1;
+document.addEventListener('DOMContentLoaded', function(){
+  const link = document.getElementById('version-link');
+  if(link) link.addEventListener('click', checkVersion);
+});
 
 function scrollBottom(){ output.scrollTop = output.scrollHeight; }
 function appendLine(html){
@@ -770,6 +779,35 @@ function escapeHtml(s){
     .replace(/>/g,'&gt;')
     .replace(/"/g,'&quot;');
 }
+async function checkVersion(){
+  const box = document.getElementById('version-msg');
+  const link = document.getElementById('version-link');
+  if(!box) return;
+  box.style.display = 'block';
+  box.textContent = 'Mengecek versi terbaru di GitHub...';
+  link.textContent = 'Mengecek...';
+  try{
+    const url = '<?= H4CK_TERMINAL_SOURCE ?>?t=' + Date.now();
+    const res = await fetch(url, {cache:'no-store'});
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const text = await res.text();
+    const match = text.match(/H4CK_TERMINAL_VERSION'\s*,\s*'([^']+)'/);
+    const latest = match ? match[1] : 'tidak diketahui';
+    const current = '<?= H4CK_TERMINAL_VERSION ?>';
+    if(latest !== current){
+      box.innerHTML = 'Versi di hosting: v' + current + ' | terbaru di GitHub: v' + latest
+        + '<br>Unduh berkas baru ini, lalu unggah ke hosting untuk menggantikan yang lama: '
+        + '<a href="' + url + '" target="_blank">unduh terminal.php</a>'
+        + '<br><span style="color:#888">Sandi tidak ikut berubah kalau dipasang lewat .htaccess (SetEnv) atau berkas .h4ck-web-pass.</span>';
+    } else {
+      box.textContent = 'Sudah versi terbaru: v' + current;
+    }
+  }catch(err){
+    box.textContent = 'Gagal cek versi: ' + err.message + ' (browser kamu harus bisa diakses ke raw.githubusercontent.com)';
+  }
+  link.textContent = '⟳ Cek versi';
+}
+
 function updateDir(){
   dirTitle.textContent = cwd + '$';
   currentDir.textContent = cwd + '$';
