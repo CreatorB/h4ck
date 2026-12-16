@@ -221,7 +221,6 @@ if (!isset($_SESSION['auth'])) {
         $h4ckGuardMessage = '';
     }
     if (!isset($_SESSION['auth'])) { ?>
-    if (!isset($_SESSION['auth'])) { ?>
 <!DOCTYPE html>
 <html>
 <head>
@@ -231,7 +230,7 @@ if (!isset($_SESSION['auth'])) {
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 body{background:#1e1e1e;display:flex;justify-content:center;align-items:center;height:100vh;font-family:'Courier New',monospace}
-.box{border:2px solid #0f0;padding:40px;text-align:center;color:#0f0;width:min(92vw,520px)}
+.box{border:2px solid #0f0;padding:40px;text-align:center;color:#0f0;width:min(92vw,520px);flex-shrink:0}
 h2{margin-bottom:24px;font-size:24px}
 input[type=password]{background:#000;color:#0f0;border:1px solid #0f0;padding:15px 20px;font-size:16px;font-family:inherit;width:100%;outline:none}
 input[type=submit]{background:#0f0;color:#000;border:none;padding:15px 30px;font-size:16px;font-weight:bold;cursor:pointer;margin-top:15px;width:100%}
