@@ -13,7 +13,7 @@ if ($h4ckPass === false || $h4ckPass === '') {
 }
 define('PASS', $h4ckPass);
 define('PASS_IS_DEFAULT', $h4ckPass === 'GANTI-SANDI-INI');
-define('H4CK_TERMINAL_VERSION', '13.1');
+define('H4CK_TERMINAL_VERSION', '13.2');
 define('H4CK_TERMINAL_SOURCE', 'https://raw.githubusercontent.com/CreatorB/h4ck/main/web/terminal/terminal.php');
 
 function h4ckWebHome(): string
@@ -28,8 +28,9 @@ function h4ckWebHome(): string
 
 
 $h4ckGuardThreshold = 5;
+$h4ckGuardThresholdIp = 10;
 $h4ckGuardWindow = 900;
-$h4ckGuardMax = 6;
+$h4ckGuardMax = 24;
 
 function h4ckGuardDir(): string
 {
@@ -49,8 +50,40 @@ function h4ckGuardDir(): string
 
 function h4ckGuardIp(): string
 {
-    $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    $ip = trim((string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+    $trust = $_SERVER['H4CK_TRUST_PROXY'] ?? getenv('H4CK_TRUST_PROXY');
+    if ($ip !== '' && $trust !== false && $trust !== '' && $trust !== '0') {
+        foreach (['HTTP_CF_CONNECTING_IP', 'HTTP_X_REAL_IP', 'HTTP_X_FORWARDED_FOR'] as $header) {
+            $value = trim((string) ($_SERVER[$header] ?? ''));
+            if ($value === '') {
+                continue;
+            }
+            if ($header === 'HTTP_X_FORWARDED_FOR') {
+                $value = trim((string) explode(',', $value)[0]);
+            }
+            if (filter_var($value, FILTER_VALIDATE_IP)) {
+                $ip = $value;
+                break;
+            }
+        }
+    }
     return $ip !== '' ? $ip : '0.0.0.0';
+}
+
+function h4ckGuardAgent(): string
+{
+    $agent = preg_replace('/[^A-Za-z0-9._\-\/ ]/', '', (string) ($_SERVER['HTTP_USER_AGENT'] ?? ''));
+    return substr((string) $agent, 0, 160);
+}
+
+function h4ckGuardKey(string $ip): string
+{
+    return 'k:' . substr(hash('sha256', $ip . '|' . h4ckGuardAgent()), 0, 32);
+}
+
+function h4ckGuardIpKey(string $ip): string
+{
+    return 'ip:' . $ip;
 }
 
 function h4ckGuardRead(string $file): array
@@ -103,56 +136,91 @@ $h4ckGuardDir = h4ckGuardDir();
 $h4ckGuardStateFile = $h4ckGuardDir . '/login-state.json';
 $h4ckGuardState = h4ckGuardRead($h4ckGuardStateFile);
 $h4ckGuardIp = h4ckGuardIp();
+$h4ckGuardKey = h4ckGuardKey($h4ckGuardIp);
+$h4ckGuardIpKey = h4ckGuardIpKey($h4ckGuardIp);
 $h4ckGuardNow = time();
-$h4ckGuardEntry = $h4ckGuardState[$h4ckGuardIp] ?? ['fail' => 0, 'first' => 0, 'locked' => 0];
+$h4ckGuardEntry = $h4ckGuardState[$h4ckGuardKey] ?? ['fail' => 0, 'first' => 0, 'locked' => 0, 'ip' => $h4ckGuardIp];
+$h4ckGuardIpEntry = $h4ckGuardState[$h4ckGuardIpKey] ?? ['fail' => 0, 'first' => 0, 'locked' => 0, 'ip' => $h4ckGuardIp];
 $h4ckGuardRecentFails = 0;
-foreach ($h4ckGuardState as $h4ckGuardIpEntry => $h4ckGuardData) {
+foreach ($h4ckGuardState as $h4ckGuardUnit => $h4ckGuardData) {
+    if (strpos((string) $h4ckGuardUnit, 'k:') !== 0 || $h4ckGuardUnit === $h4ckGuardKey) {
+        continue;
+    }
     if ((int) ($h4ckGuardData['fail'] ?? 0) > 0 && (int) ($h4ckGuardData['first'] ?? 0) + $h4ckGuardWindow > $h4ckGuardNow) {
         $h4ckGuardRecentFails += (int) $h4ckGuardData['fail'];
     }
 }
 
 if (!isset($_SESSION['auth'])) {
-    if ((int) ($h4ckGuardEntry['locked'] ?? 0) > $h4ckGuardNow) {
-        $h4ckGuardLeft = (int) $h4ckGuardEntry['locked'] - $h4ckGuardNow;
+    $h4ckGuardPosted = (string) ($_POST['p'] ?? '');
+    $h4ckGuardLockedUntil = max((int) ($h4ckGuardEntry['locked'] ?? 0), (int) ($h4ckGuardIpEntry['locked'] ?? 0));
+    if ($h4ckGuardPosted !== '' && hash_equals(PASS, $h4ckGuardPosted)) {
+        session_regenerate_id(true);
+        $_SESSION['auth'] = 1;
+        unset($h4ckGuardState[$h4ckGuardKey], $h4ckGuardState[$h4ckGuardIpKey]);
+        h4ckGuardWrite($h4ckGuardStateFile, $h4ckGuardState);
+        h4ckGuardLog($h4ckGuardDir, $h4ckGuardIp, 'SUKSES', $h4ckGuardLockedUntil > $h4ckGuardNow ? 'login berhasil saat kunci aktif' : 'login berhasil');
+    } elseif ($h4ckGuardLockedUntil > $h4ckGuardNow) {
+        $h4ckGuardLeft = $h4ckGuardLockedUntil - $h4ckGuardNow;
         h4ckGuardLog($h4ckGuardDir, $h4ckGuardIp, 'TERKUNCI', 'percobaan lagi dalam ' . $h4ckGuardLeft . ' detik');
         $h4ckGuardMessage = 'Terlalu banyak percobaan login gagal. Coba lagi dalam ' . ceil($h4ckGuardLeft / 60) . ' menit.';
+        sleep(5);
+    } elseif ($h4ckGuardPosted !== '') {
+        $h4ckGuardFail = (int) ($h4ckGuardEntry['fail'] ?? 0);
+        $h4ckGuardFirst = (int) ($h4ckGuardEntry['first'] ?? 0);
+        if ($h4ckGuardFirst + $h4ckGuardWindow < $h4ckGuardNow) {
+            $h4ckGuardFail = 0;
+            $h4ckGuardFirst = $h4ckGuardNow;
+        }
+        $h4ckGuardFail++;
+        $h4ckGuardMessage = 'Sandi salah. Percobaan gagal: ' . $h4ckGuardFail . ' dari ' . $h4ckGuardThreshold . '.';
+        if ($h4ckGuardFail >= $h4ckGuardThreshold) {
+            $h4ckGuardEntry['locked'] = $h4ckGuardNow + $h4ckGuardWindow;
+            $h4ckGuardMessage = 'Terlalu banyak percobaan gagal untuk klien ini. Login dikunci ' . ceil($h4ckGuardWindow / 60) . ' menit.';
+            h4ckGuardLog($h4ckGuardDir, $h4ckGuardIp, 'KUNCI', 'klien dikunci ' . ceil($h4ckGuardWindow / 60) . ' menit setelah ' . $h4ckGuardFail . ' kali gagal');
+            $h4ckGuardFail = 0;
+            $h4ckGuardFirst = $h4ckGuardNow;
+        } else {
+            h4ckGuardLog($h4ckGuardDir, $h4ckGuardIp, 'GAGAL', 'percobaan ' . $h4ckGuardFail . ' dari ' . $h4ckGuardThreshold);
+            sleep(min(5, $h4ckGuardFail));
+        }
+        $h4ckGuardEntry['fail'] = $h4ckGuardFail;
+        $h4ckGuardEntry['first'] = $h4ckGuardFirst;
+        $h4ckGuardEntry['ip'] = $h4ckGuardIp;
+        $h4ckGuardState[$h4ckGuardKey] = $h4ckGuardEntry;
+
+        $h4ckGuardIpFail = (int) ($h4ckGuardIpEntry['fail'] ?? 0);
+        $h4ckGuardIpFirst = (int) ($h4ckGuardIpEntry['first'] ?? 0);
+        if ($h4ckGuardIpFirst + $h4ckGuardWindow < $h4ckGuardNow) {
+            $h4ckGuardIpFail = 0;
+            $h4ckGuardIpFirst = $h4ckGuardNow;
+        }
+        $h4ckGuardIpFail++;
+        if ($h4ckGuardIpFail >= $h4ckGuardThresholdIp) {
+            $h4ckGuardIpEntry['locked'] = $h4ckGuardNow + $h4ckGuardWindow;
+            h4ckGuardLog($h4ckGuardDir, $h4ckGuardIp, 'KUNCI-IP', 'seluruh klien di alamat ini dikunci ' . ceil($h4ckGuardWindow / 60) . ' menit setelah ' . $h4ckGuardIpFail . ' kali gagal');
+            $h4ckGuardMessage = 'Terlalu banyak percobaan gagal dari alamat ini. Semua klien dari alamat tersebut dikunci ' . ceil($h4ckGuardWindow / 60) . ' menit.';
+            $h4ckGuardIpFail = 0;
+            $h4ckGuardIpFirst = $h4ckGuardNow;
+        }
+        $h4ckGuardIpEntry['fail'] = $h4ckGuardIpFail;
+        $h4ckGuardIpEntry['first'] = $h4ckGuardIpFirst;
+        $h4ckGuardIpEntry['ip'] = $h4ckGuardIp;
+        $h4ckGuardState[$h4ckGuardIpKey] = $h4ckGuardIpEntry;
+
+        foreach ($h4ckGuardState as $h4ckGuardUnit => $h4ckGuardData) {
+            if ((int) ($h4ckGuardData['first'] ?? 0) + $h4ckGuardWindow < $h4ckGuardNow && (int) ($h4ckGuardData['locked'] ?? 0) < $h4ckGuardNow) {
+                unset($h4ckGuardState[$h4ckGuardUnit]);
+            }
+        }
+        if (count($h4ckGuardState) > $h4ckGuardMax) {
+            $h4ckGuardState = array_slice($h4ckGuardState, -$h4ckGuardMax, null, true);
+        }
+        h4ckGuardWrite($h4ckGuardStateFile, $h4ckGuardState);
     } else {
         $h4ckGuardMessage = '';
-        if (($_POST['p'] ?? '') !== '' && hash_equals(PASS, (string) $_POST['p'])) {
-            session_regenerate_id(true);
-            $_SESSION['auth'] = 1;
-            unset($h4ckGuardState[$h4ckGuardIp]);
-            h4ckGuardWrite($h4ckGuardStateFile, $h4ckGuardState);
-            h4ckGuardLog($h4ckGuardDir, $h4ckGuardIp, 'SUKSES', 'login berhasil');
-        } elseif (($_POST['p'] ?? '') !== '') {
-            $h4ckGuardFail = (int) ($h4ckGuardEntry['fail'] ?? 0);
-            $h4ckGuardFirst = (int) ($h4ckGuardEntry['first'] ?? 0);
-            if ($h4ckGuardFirst + $h4ckGuardWindow < $h4ckGuardNow) {
-                $h4ckGuardFail = 0;
-                $h4ckGuardFirst = $h4ckGuardNow;
-            }
-            $h4ckGuardFail++;
-            $h4ckGuardMessage = 'Sandi salah. Percobaan gagal: ' . $h4ckGuardFail . ' dari ' . $h4ckGuardThreshold . '.';
-            if ($h4ckGuardFail >= $h4ckGuardThreshold) {
-                $h4ckGuardEntry['locked'] = $h4ckGuardNow + $h4ckGuardWindow;
-                $h4ckGuardMessage = 'Terlalu banyak percobaan gagal. Login dikunci ' . ceil($h4ckGuardWindow / 60) . ' menit.';
-                h4ckGuardLog($h4ckGuardDir, $h4ckGuardIp, 'KUNCI', 'IP dikunci ' . ceil($h4ckGuardWindow / 60) . ' menit setelah ' . $h4ckGuardFail . ' kali gagal');
-                $h4ckGuardFail = 0;
-                $h4ckGuardFirst = $h4ckGuardNow;
-            } else {
-                h4ckGuardLog($h4ckGuardDir, $h4ckGuardIp, 'GAGAL', 'percobaan ' . $h4ckGuardFail . ' dari ' . $h4ckGuardThreshold);
-                sleep(min(5, $h4ckGuardFail));
-            }
-            $h4ckGuardEntry['fail'] = $h4ckGuardFail;
-            $h4ckGuardEntry['first'] = $h4ckGuardFirst;
-            $h4ckGuardState[$h4ckGuardIp] = $h4ckGuardEntry;
-            if (count($h4ckGuardState) > $h4ckGuardMax) {
-                $h4ckGuardState = array_slice($h4ckGuardState, -$h4ckGuardMax, null, true);
-            }
-            h4ckGuardWrite($h4ckGuardStateFile, $h4ckGuardState);
-        }
     }
+    if (!isset($_SESSION['auth'])) { ?>
     if (!isset($_SESSION['auth'])) { ?>
 <!DOCTYPE html>
 <html>
@@ -178,7 +246,7 @@ input[type=submit]{background:#0f0;color:#000;border:none;padding:15px 30px;font
   <div class="alert"><?= h($h4ckGuardMessage) ?></div>
   <?php endif; ?>
   <?php if (($h4ckGuardRecentFails ?? 0) > 0): ?>
-  <div class="warn">PERINGATAN: ada <?= (int) $h4ckGuardRecentFails ?> percobaan login gagal dari IP lain dalam 15 menit terakhir. Log tersimpan di folder guard di luar folder web.</div>
+  <div class="warn">PERINGATAN: ada <?= (int) $h4ckGuardRecentFails ?> percobaan login gagal dari klien lain dalam <?= (int) ceil($h4ckGuardWindow / 60) ?> menit terakhir. Log tersimpan di folder guard di luar folder web.</div>
   <?php endif; ?>
   <form method="post">
     <input type="password" name="p" autofocus placeholder="password">
