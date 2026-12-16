@@ -338,6 +338,50 @@ function packageScriptsHint(string $appDir): string {
     return "start={$start} | build={$build} | db:seed={$seed}";
 }
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['h4ck_update'])) {
+    $h4ckRepoDir = getenv('H4CK_REPO_DIR');
+    if ($h4ckRepoDir === false || $h4ckRepoDir === '') {
+        $h4ckRepoDir = h4ckWebHome() . '/h4ck';
+    }
+    $h4ckRepoBranch = getenv('H4CK_REPO_BRANCH');
+    if ($h4ckRepoBranch === false || $h4ckRepoBranch === '') {
+        $h4ckRepoBranch = '';
+        @exec('git -C ' . escapeshellarg($h4ckRepoDir) . ' rev-parse --abbrev-ref HEAD 2>/dev/null', $h4ckBranchOut, $h4ckBranchCode);
+        if ($h4ckBranchCode === 0 && isset($h4ckBranchOut[0]) && $h4ckBranchOut[0] !== '') {
+            $h4ckRepoBranch = trim($h4ckBranchOut[0]);
+        } else {
+            $h4ckRepoBranch = 'main';
+        }
+    }
+    $h4ckLines = [];
+    if (!is_dir($h4ckRepoDir . '/.git')) {
+        $h4ckLines[] = 'Repo h4ck belum ada di ' . $h4ckRepoDir;
+        $h4ckLines[] = 'Clone dulu di terminal: git clone https://github.com/CreatorB/h4ck.git ' . $h4ckRepoDir;
+    } else {
+        $h4ckPull = [];
+        @exec('git -C ' . escapeshellarg($h4ckRepoDir) . ' pull --ff-only origin ' . escapeshellarg($h4ckRepoBranch) . ' 2>&1', $h4ckPull);
+        foreach ($h4ckPull as $h4ckLine) {
+            $h4ckLines[] = $h4ckLine;
+        }
+        $h4ckSource = $h4ckRepoDir . '/web/terminal/terminal.php';
+        $h4ckTarget = (string) ($_SERVER['SCRIPT_FILENAME'] ?? '');
+        if (!is_file($h4ckSource)) {
+            $h4ckLines[] = 'Berkas sumber tidak ada: ' . $h4ckSource;
+        } elseif ($h4ckTarget === '') {
+            $h4ckLines[] = 'Tidak tahu lokasi berkas ini di server.';
+        } elseif (is_link($h4ckTarget)) {
+            $h4ckLines[] = 'Berkas ini tertaut ke repo, jadi git pull sudah memperbarui isinya.';
+        } elseif (@copy($h4ckSource, $h4ckTarget)) {
+            $h4ckLines[] = 'Berkas terminal diperbarui dari ' . $h4ckSource;
+        } else {
+            $h4ckLines[] = 'Gagal menulis ' . $h4ckTarget . ' (cek hak tulis folder web).';
+        }
+    }
+    header('Content-Type: text/plain; charset=utf-8');
+    echo implode("\n", $h4ckLines);
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_git_auth'])) {
     $_SESSION['git_username'] = trim($_POST['git_username'] ?? '');
     $_SESSION['git_token'] = trim($_POST['git_token'] ?? '');
@@ -724,6 +768,7 @@ body{background:#1a1a1a;color:#ccc;font:15px/1.5 'Courier New',monospace;height:
     <span id="dir-title"><?= h($_SESSION['cwd']) ?>$</span>
     <div id="node-info"><?= h(getPromptNodeInfo()) ?></div>
   </div>
+  <a href="#" id="update-link" onclick="return false;">⟳ Update</a>
   <a href="#" id="version-link" onclick="return false;">⟳ Cek versi</a>
   <a href="?logout=1">❌ Logout</a>
 </div>
@@ -762,6 +807,8 @@ let history = [], hIdx = -1;
 document.addEventListener('DOMContentLoaded', function(){
   const link = document.getElementById('version-link');
   if(link) link.addEventListener('click', checkVersion);
+  const updateLink = document.getElementById('update-link');
+  if(updateLink) updateLink.addEventListener('click', runUpdate);
 });
 
 function scrollBottom(){ output.scrollTop = output.scrollHeight; }
@@ -779,6 +826,27 @@ function escapeHtml(s){
     .replace(/>/g,'&gt;')
     .replace(/"/g,'&quot;');
 }
+async function runUpdate(){
+  const box = document.getElementById('version-msg');
+  const link = document.getElementById('update-link');
+  if(!box) return;
+  box.style.display = 'block';
+  box.textContent = 'Menjalankan git pull...';
+  link.textContent = 'Memperbarui...';
+  try{
+    const res = await fetch(location.pathname, {
+      method:'POST',
+      headers:{'Content-Type':'application/x-www-form-urlencoded'},
+      body:'h4ck_update=1'
+    });
+    const text = await res.text();
+    box.textContent = text;
+  }catch(err){
+    box.textContent = 'Gagal update: ' + err.message;
+  }
+  link.textContent = '⟳ Update';
+}
+
 async function checkVersion(){
   const box = document.getElementById('version-msg');
   const link = document.getElementById('version-link');

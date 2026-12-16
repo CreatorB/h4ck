@@ -76,6 +76,34 @@ Selama sandi masih bawaan, halaman terminal menampilkan pita merah peringatan.
 
 ## 4. Update dari GitHub
 
+### Cara A: tombol Update (repo ter-clone di hosting)
+
+Sekali saja, jalankan di terminal:
+
+```bash
+git clone https://github.com/CreatorB/h4ck.git ~/h4ck
+```
+
+Setelah itu tombol **⟳ Update** di halaman terminal cukup diklik. Yang terjadi:
+
+1. `git -C ~/h4ck pull --ff-only origin <branch>` (branch diambil dari clone yang ada,
+   atau `H4CK_REPO_BRANCH`).
+2. `web/terminal/terminal.php` dari clone disalin ke berkas yang sedang dipakai.
+
+Kalau berkas di `public_html` dibuat sebagai symlink ke clone, `git pull` sudah cukup
+tanpa perlu menyalin:
+
+```bash
+ln -sf ~/h4ck/web/terminal/terminal.php public_html/hsn.php
+```
+
+| Environment | Default | Guna |
+|---|---|---|
+| `H4CK_REPO_DIR` | `~/h4ck` | Lokasi clone repo h4ck |
+| `H4CK_REPO_BRANCH` | branch aktif di clone | Branch yang ditarik |
+
+### Cara B: unduh manual lewat browser
+
 1. Di halaman terminal klik **⟳ Cek versi**. Browser membandingkan versi terpasang
    dengan berkas terbaru di GitHub (server hosting tidak perlu bisa keluar ke internet,
    yang menentukan adalah browser).
@@ -83,7 +111,9 @@ Selama sandi masih bawaan, halaman terminal menampilkan pita merah peringatan.
    ke hosting lewat File Manager untuk menggantikan berkas lama.
 3. Refresh halaman terminal.
 
-Supaya sandi tidak hilang setiap update, pasang sandi di luar berkas:
+### Sandi tidak boleh ikut berubah
+
+Pasang sandi di luar berkas:
 
 | Cara | Isi |
 |---|---|
