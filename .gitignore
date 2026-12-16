@@ -13,3 +13,5 @@ dav/dist/
 dist/
 *.exe
 *~
+dav/h4ck-dav-*
+dav/*.exe
