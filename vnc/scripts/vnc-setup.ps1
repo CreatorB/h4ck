@@ -182,6 +182,8 @@ function Get-MsiUrl([string]$version, [bool]$is64) {
 }
 
 if (-not $Password) { $Password = Read-Secret }
+if ($Port -lt 1 -or $Port -gt 65535) { Write-Host "ERROR: Port RFB harus 1-65535"; exit 1 }
+if ($HttpPort -lt 1 -or $HttpPort -gt 65535) { Write-Host "ERROR: Port web harus 1-65535"; exit 1 }
 if ($Password.Length -gt 8) {
   Write-Host "PERINGATAN: TightVNC hanya memakai 8 karakter pertama dari sandi."
   $Password = $Password.Substring(0, 8)
@@ -231,7 +233,7 @@ if ($DryRun) {
   Write-Host "[dry-run] msiexec /i <msi> /qn /norestart ADDLOCAL=Server SET_PASSWORD=1 VALUE_OF_PASSWORD=<sandi> ..."
   Write-Host "[dry-run] pastikan registry $registryPath\Password berisi 8 byte"
   Write-Host "[dry-run] pastikan service $serviceName berjalan dan autostart"
-  Write-Host "[dry-run] uji login VNC ke 127.0.0.1:$Port dengan sandi di atas"
+  Write-Host "[dry-run] uji login VNC ke alamat IP LAN perangkat port $Port dengan sandi di atas"
   Write-Host ""
   Write-Host '=== RENCANA SELESAI (tidak ada yang diubah) ==='
   exit 0
@@ -314,16 +316,24 @@ if ($code -ne 0 -and $code -ne 3010) {
 if ($code -eq 3010) { Write-Warn 'Instalasi meminta restart sistem.' }
 
 Write-Step "Memastikan sandi tersimpan di registry"
+$expected = Get-VncStoredPassword $Password
 $hasPassword = $false
 try {
   $stored = Get-ItemProperty -Path $registryPath -Name 'Password' -ErrorAction Stop
-  if ($stored.Password -and $stored.Password.Length -eq 8) { $hasPassword = $true }
+  if ($stored.Password -and $stored.Password.Length -eq 8) {
+    $same = $true
+    for ($i = 0; $i -lt 8; $i++) {
+      if ($stored.Password[$i] -ne $expected[$i]) { $same = $false; break }
+    }
+    $hasPassword = $same
+    if (-not $same) { Write-Warn "Nilai sandi di registry berbeda dari sandi yang diminta ($Password)." }
+  }
 } catch {
   $hasPassword = $false
 }
 
 if (-not $hasPassword) {
-  Write-Warn 'Properti MSI tidak menulis sandi; menulis registry secara langsung.'
+  Write-Warn 'Properti MSI tidak menulis sandi yang diminta; menulis registry secara langsung.'
   try {
     $svc = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
     if ($svc -and $svc.Status -eq 'Running') {
@@ -331,16 +341,15 @@ if (-not $hasPassword) {
       Start-Sleep -Seconds 2
     }
     if (-not (Test-Path $registryPath)) { New-Item -Path $registryPath -Force | Out-Null }
-    $bytes = Get-VncStoredPassword $Password
-    New-ItemProperty -Path $registryPath -Name 'Password' -Value $bytes -PropertyType Binary -Force | Out-Null
-    Write-Host "Registry $registryPath\Password ditulis ($($bytes.Length) byte)."
+    New-ItemProperty -Path $registryPath -Name 'Password' -Value $expected -PropertyType Binary -Force | Out-Null
+    Write-Host "Registry $registryPath\Password ditulis ($($expected.Length) byte)."
     $hasPassword = $true
   } catch {
     Write-Host "GAGAL menulis sandi ke registry: $($_.Exception.Message)"
     exit 1
   }
 } else {
-  Write-Host "Sandi sudah ada di $registryPath\Password."
+  Write-Host "Sandi sudah ada dan cocok di $registryPath\Password."
 }
 
 Write-Step "Menjalankan service $serviceName"
@@ -371,27 +380,45 @@ if (-not $listening) {
 }
 
 Write-Step "Menguji login VNC dengan sandi"
+$ip = Get-LocalIPv4
 $verified = $false
 if ($NoVerify) {
   Write-Warn 'Verifikasi sandi dilewati (--no-verify).'
 } elseif (-not $listening) {
   Write-Warn 'Verifikasi sandi dilewati karena port tidak terbuka.'
 } else {
-  $verified = Test-VncPassword '127.0.0.1' $Port $Password
+  $target = if ($ip -ne 'IP-PERANGKAT') { $ip } else { '127.0.0.1' }
+  $verified = Test-VncPassword $target $Port $Password
   if ($verified) {
-    Write-Host 'Sandi terverifikasi: server menerima autentikasi VNC.'
+    Write-Host "Sandi terverifikasi: server menerima autentikasi VNC dari $target."
+  } elseif ($target -ne '127.0.0.1') {
+    $verified = Test-VncPassword '127.0.0.1' $Port $Password
+    if ($verified) {
+      Write-Host 'Sandi terverifikasi: server menerima autentikasi VNC dari 127.0.0.1.'
+    } else {
+      Write-Warn 'Sandi belum bisa diverifikasi lewat koneksi VNC.'
+      Write-Warn 'Bila AllowLoopback dimatikan, koneksi dari 127.0.0.1 memang ditolak server.'
+    }
   } else {
     Write-Warn 'Sandi belum bisa diverifikasi lewat koneksi VNC.'
   }
 }
 
-$ip = Get-LocalIPv4
+$firewallOk = $false
+try {
+  $rule = Get-NetFirewallRule -ErrorAction Stop | Where-Object { $_.DisplayName -like '*TightVNC*' -and $_.Enabled -eq 'True' }
+  if ($rule) { $firewallOk = $true }
+} catch {
+  $firewallOk = $false
+}
+$firewallText = if ($firewallOk) { 'aturan firewall TightVNC aktif' } else { 'aturan firewall TightVNC belum diverifikasi' }
+
 Write-Host ''
 Add-Summary '=== SIAP ==='
 Add-Summary "Alamat VNC    : $ip`:$Port"
 Add-Summary "Sandi          : $Password"
-Add-Summary "Port web (5800): http://$ip`:$HttpPort"
-Add-Summary "Service        : $serviceName (port $Port, sudah terbuka di firewall)"
+Add-Summary "Port web       : http://$ip`:$HttpPort"
+Add-Summary "Service        : $serviceName (port $Port, $firewallText)"
 if ($verified) {
   Add-Summary 'Status sandi   : terverifikasi (login VNC berhasil)'
 } else {

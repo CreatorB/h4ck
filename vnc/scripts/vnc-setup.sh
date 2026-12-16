@@ -14,6 +14,8 @@ VERSION="$DEFAULT_VERSION"
 DISPLAY_NUM="1"
 DRY_RUN=0
 OS=""
+WITH_VIEWER=0
+NO_VERIFY=0
 SUDO_USER_NAME=""
 
 usage() {
@@ -28,6 +30,8 @@ Pasang server VNC, setel sandi, jalankan, lalu tampilkan alamat untuk sambung.
   --display N             nomor display Linux (default: ${DISPLAY_NUM})
   --version X             versi TightVNC untuk Windows (default: ${DEFAULT_VERSION})
   --base-url URL          sumber unduhan skrip (default: repo branch main)
+  --with-viewer           Windows: pasang TightVNC Viewer juga (abaikan di Linux)
+  --no-verify             lewati uji login VNC setelah pemasangan
   --dry-run               tampilkan rencana, jangan mengubah apa pun
   -h, --help              tampilkan bantuan ini
 EOF
@@ -39,9 +43,13 @@ warn() { printf 'PERINGATAN: %s\n' "$*" >&2; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
 TMP_CLEAN=""
+PASS_FILE=""
 cleanup() {
   if [ -n "$TMP_CLEAN" ]; then
     rm -f "$TMP_CLEAN"
+  fi
+  if [ -n "$PASS_FILE" ]; then
+    rm -f "$PASS_FILE"
   fi
 }
 trap cleanup EXIT
@@ -55,6 +63,8 @@ parse_args() {
       --display) DISPLAY_NUM="${2:?--display butuh nilai}"; shift 2 ;;
       --version) VERSION="${2:?--version butuh nilai}"; shift 2 ;;
       --base-url) BASE_URL="${2:?--base-url butuh nilai}"; shift 2 ;;
+      --with-viewer) WITH_VIEWER=1; shift ;;
+      --no-verify) NO_VERIFY=1; shift ;;
       --dry-run) DRY_RUN=1; shift ;;
       -h|--help) usage; exit 0 ;;
       *) die "Opsi tidak dikenal: $1" ;;
@@ -103,11 +113,12 @@ run_as_user() {
   fi
 }
 
-plan() {
-  if [ "$DRY_RUN" = 1 ]; then
-    printf '[dry-run] %s\n' "$*"
-  else
-    "$@"
+validate_port() {
+  case "$1" in
+    ''|*[!0-9]*) die "Port harus angka (contoh: 5900)" ;;
+  esac
+  if [ "$1" -lt 1 ] || [ "$1" -gt 65535 ]; then
+    die "Port $1 di luar rentang 1-65535"
   fi
 }
 
@@ -148,23 +159,35 @@ vnc_password_file() {
 
 install_linux_package() {
   step "Memasang paket server VNC"
-  if command -v apt-get >/dev/null 2>&1; then
-    plan apt-get update
-    plan apt-get install -y tightvncserver
-  elif command -v dnf >/dev/null 2>&1; then
-    plan dnf install -y tightvnc
-  elif command -v yum >/dev/null 2>&1; then
-    plan yum install -y tightvnc
-  elif command -v zypper >/dev/null 2>&1; then
-    plan zypper --non-interactive install tightvnc
-  elif command -v apk >/dev/null 2>&1; then
-    plan apk add --no-cache tightvnc
-  else
-    if [ "$DRY_RUN" = 1 ]; then
-      printf '[dry-run] pasang paket server VNC (tightvncserver / tigervnc-server)\n'
+  if [ "$DRY_RUN" = 1 ]; then
+    if command -v apt-get >/dev/null 2>&1; then
+      printf '[dry-run] apt-get update && apt-get install -y tightvncserver\n'
+    elif command -v dnf >/dev/null 2>&1; then
+      printf '[dry-run] dnf install -y tightvnc\n'
+    elif command -v yum >/dev/null 2>&1; then
+      printf '[dry-run] yum install -y tightvnc\n'
+    elif command -v zypper >/dev/null 2>&1; then
+      printf '[dry-run] zypper --non-interactive install tightvnc\n'
+    elif command -v apk >/dev/null 2>&1; then
+      printf '[dry-run] apk add --no-cache tightvnc\n'
     else
-      die "Package manager tidak dikenali. Pasang manual: tightvncserver / tigervnc-server"
+      printf '[dry-run] pasang paket server VNC (tightvncserver / tigervnc-server)\n'
     fi
+    return 0
+  fi
+  if command -v apt-get >/dev/null 2>&1; then
+    run_root apt-get update
+    run_root apt-get install -y tightvncserver
+  elif command -v dnf >/dev/null 2>&1; then
+    run_root dnf install -y tightvnc
+  elif command -v yum >/dev/null 2>&1; then
+    run_root yum install -y tightvnc
+  elif command -v zypper >/dev/null 2>&1; then
+    run_root zypper --non-interactive install tightvnc
+  elif command -v apk >/dev/null 2>&1; then
+    run_root apk add --no-cache tightvnc
+  else
+    die "Package manager tidak dikenali. Pasang manual: tightvncserver / tigervnc-server"
   fi
 }
 
@@ -182,14 +205,35 @@ find_vnc_binary() {
 open_firewall() {
   local port="$1"
   step "Membuka port $port di firewall"
+  if [ "$DRY_RUN" = 1 ]; then
+    if command -v ufw >/dev/null 2>&1; then
+      printf '[dry-run] ufw allow %s/tcp\n' "$port"
+    elif command -v firewall-cmd >/dev/null 2>&1; then
+      printf '[dry-run] firewall-cmd --permanent --add-port=%s/tcp && firewall-cmd --reload\n' "$port"
+    else
+      printf '[dry-run] tidak ada ufw/firewalld; buka port %s manual\n' "$port"
+    fi
+    return 0
+  fi
   if command -v ufw >/dev/null 2>&1; then
-    plan ufw allow "$port/tcp"
+    run_root ufw allow "$port/tcp"
   elif command -v firewall-cmd >/dev/null 2>&1; then
-    plan firewall-cmd --permanent --add-port="$port/tcp"
-    plan firewall-cmd --reload
+    run_root firewall-cmd --permanent --add-port="$port/tcp"
+    run_root firewall-cmd --reload
   else
     warn "Tidak ada ufw/firewalld. Buka port $port manual bila perlu."
   fi
+}
+
+install_systemd_service() {
+  local vnc_path="$1" passwd_file="$2" rfb_port="$3" user_name="$4"
+  local unit="/etc/systemd/system/h4ck-vnc.service"
+  printf '[Unit]\nDescription=TightVNC server h4ck (display :%s)\nAfter=network.target\n\n[Service]\nType=simple\nUser=%s\nExecStart=%s :%s -geometry 1920x1080 -depth 24 -rfbauth %s -rfbport %s -SecurityTypes VncAuth -desktop h4ck\nRestart=on-failure\nRestartSec=5\n\n[Install]\nWantedBy=multi-user.target\n' \
+    "$DISPLAY_NUM" "$user_name" "$vnc_path" "$DISPLAY_NUM" "$passwd_file" "$rfb_port" > "$unit"
+  chmod 644 "$unit"
+  run_root systemctl daemon-reload
+  run_root systemctl enable h4ck-vnc.service
+  run_root systemctl restart h4ck-vnc.service
 }
 
 setup_linux() {
@@ -234,6 +278,12 @@ setup_linux() {
   if [ "$DRY_RUN" = 1 ]; then
     printf '[dry-run] %s :%s -geometry 1920x1080 -depth 24 -rfbauth %s -rfbport %s -SecurityTypes VncAuth -desktop h4ck\n' \
       "$vnc_bin" "$DISPLAY_NUM" "$passwd_file" "$rfb_port"
+    if command -v systemctl >/dev/null 2>&1; then
+      printf '[dry-run] buat unit systemd h4ck-vnc.service, enable dan start\n'
+    fi
+  elif command -v systemctl >/dev/null 2>&1; then
+    install_systemd_service "$(command -v "$vnc_bin")" "$passwd_file" "$rfb_port" "$user_name"
+    say "Service systemd h4ck-vnc.service aktif (autostart saat boot)."
   else
     if is_root && [ -n "${SUDO_USER:-}" ]; then
       run_as_user "$SUDO_USER" "$vnc_bin" ":$DISPLAY_NUM" -geometry 1920x1080 -depth 24 \
@@ -249,6 +299,7 @@ setup_linux() {
       die "Server VNC gagal start. Log: $log_file"
     fi
     say "Log server: $log_file"
+    warn "Tanpa systemd, server VNC tidak otomatis jalan lagi setelah reboot."
   fi
 
   open_firewall "$rfb_port"
@@ -274,24 +325,26 @@ setup_windows_from_bash() {
     die "curl atau wget tidak tersedia"
   fi
   local args=(-NoProfile -ExecutionPolicy Bypass -File "$(win_path "$TMP_CLEAN")" -Version "$VERSION")
-  local pass_file=""
   if [ -n "$PASSWORD" ]; then
-    pass_file="$(mktemp "${TMPDIR:-/tmp}/h4ck-pass.XXXXXX.txt")"
-    chmod 600 "$pass_file"
-    printf '%s' "$PASSWORD" > "$pass_file"
-    args+=(-PasswordFile "$(win_path "$pass_file")")
+    PASS_FILE="$(mktemp "${TMPDIR:-/tmp}/h4ck-pass.XXXXXX.txt")"
+    chmod 600 "$PASS_FILE"
+    printf '%s' "$PASSWORD" > "$PASS_FILE"
+    args+=(-PasswordFile "$(win_path "$PASS_FILE")")
   fi
   args+=(-Port "$PORT")
   args+=(-HttpPort "$HTTP_PORT")
+  [ "$WITH_VIEWER" = 1 ] && args+=(-WithViewer)
+  [ "$NO_VERIFY" = 1 ] && args+=(-NoVerify)
   [ "$DRY_RUN" = 1 ] && args+=(-DryRun)
   powershell.exe "${args[@]}"
-  rm -f "$pass_file"
 }
 
 parse_args "$@"
 detect_os
 
 [ -n "$PASSWORD" ] || PASSWORD="$DEFAULT_PASSWORD"
+validate_port "$PORT"
+validate_port "$HTTP_PORT"
 if [ "${#PASSWORD}" -gt 8 ]; then
   warn "TightVNC hanya memakai 8 karakter pertama dari sandi."
   PASSWORD="${PASSWORD:0:8}"

@@ -63,7 +63,7 @@ powershell -ExecutionPolicy Bypass -File scripts/vnc-setup.ps1
 | Platform | Pasang | Aktifkan | Konfigurasi |
 |---|---|---|---|
 | Windows | MSI resmi TightVNC 2.8.75 (32/64-bit) | Service `tvnserver`, startup `Automatic` | Properti MSI: port 5900/5800, autentikasi VNC, firewall, wallpaper disembunyikan, mirror driver |
-| Linux | Paket `tightvncserver` (Debian/Ubuntu) atau `tightvnc` (Fedora/openSUSE) | `Xvnc`/`Xtightvnc` pada display `:1` | File sandi `~/.vnc/passwd`, port 5901, firewall ufw/firewalld |
+| Linux | Paket `tightvncserver` (Debian/Ubuntu) atau `tightvnc` (Fedora/openSUSE) | `Xvnc`/`Xtightvnc` pada display `:1`, unit systemd `h4ck-vnc.service` | File sandi `~/.vnc/passwd`, port 5901, firewall ufw/firewalld |
 
 Sandi disimpan dengan format obfuscasi DES yang sama dipakai UltraVNC, TigerVNC, dan
 TightVNC (kunci tetap 8 byte), sehingga file `~/.vnc/passwd` bisa dibaca server VNC
@@ -72,9 +72,14 @@ mana pun. Di Windows sandi ditulis ke `HKLM\Software\TightVNC\Server\Password`.
 ## Verifikasi
 
 Skrip menguji sendiri lewat protokol RFB: setelah service jalan, skrip melakukan handshake
-VNC ke `127.0.0.1:5900` memakai sandi yang dipasang. Hasilnya printed sebagai
-`Status sandi : terverifikasi (login VNC berhasil)` atau peringatan kalau belum bisa
-diverifikasi.
+VNC ke alamat IP LAN perangkat (port 5900) memakai sandi yang dipasang. Hasilnya printed
+sebagai `Status sandi : terverifikasi (login VNC berhasil)` atau peringatan kalau belum
+bisa diverifikasi.
+
+Handshake ke `127.0.0.1` sengaja tidak dipakai sebagai utama: TightVNC secara bawaan
+menolak koneksi dari loopback (`AllowLoopback=0`), jadi server menjawab "0 security type"
+untuk alamat itu. Kalau IP LAN tidak ditemukan, skrip jatuh ke loopback dan memberi
+peringatan jelas.
 
 Manual:
 

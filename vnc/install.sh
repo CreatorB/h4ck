@@ -43,9 +43,9 @@ chmod +x "$TMP"
 
 step "Menjalankan pemasangan server VNC"
 if [ "$(id -u)" = 0 ]; then
-  "$TMP" "${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}" --password "$PASSWORD" --base-url "$BASE_URL"
+  H4CK_VNC_PASSWORD="$PASSWORD" "$TMP" "${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}" --base-url "$BASE_URL"
 elif command -v sudo >/dev/null 2>&1; then
-  sudo "$TMP" "${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}" --password "$PASSWORD" --base-url "$BASE_URL"
+  sudo H4CK_VNC_PASSWORD="$PASSWORD" "$TMP" "${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}" --base-url "$BASE_URL"
 else
   die "Butuh hak root (sudo tidak tersedia)"
 fi

@@ -154,7 +154,7 @@ Diverifikasi 06-Des-2026 dari SERVERPC-ITS lewat WinRM, memakai installer dari r
 
 | Langkah | Hasil |
 |---|---|
-| `Invoke-Command ... irm .../install.ps1 \| iex` | Installer jalan penuh, elevate sendiri jadi SYSTEM lewat scheduled task |
+| `Invoke-Command ... irm .../install.ps1 \| iex` | Installer jalan penuh; sesi WinRM elevated memakai jalur langsung, sesi non-elevated memakai scheduled task sebagai SYSTEM |
 | OpenSSH Server di PC target | Terpasang dari Windows Capability (butuh internet) |
 | `sshd_config` | Ditulis blok terkelola + default Windows (`Match Group administrators`, `AuthorizedKeysFile`, `Subsystem`) |
 | Public key operator | Tertulis di `C:\ProgramData\sshdministrators_authorized_keys`, ACL `Administrators` + `SYSTEM` saja |
@@ -167,8 +167,9 @@ Empat jebakan yang ketemu saat trial dan sudah diperbaiki di skrip:
 
 1. **Execution policy** memblokir berkas `.ps1` yang diunduh → installer memakai `Invoke-Expression`,
    bukan menjalankan berkas.
-2. **WinRM tidak boleh menjalankan DISM** (`Access is denied`) → installer membuat scheduled task
-   sebagai SYSTEM, lalu membaca log hasilnya.
+2. **WinRM tidak boleh menjalankan DISM** (`Access is denied`) → bila sesi WinRM tidak
+   elevated, installer membuat scheduled task sebagai SYSTEM, lalu membaca log hasilnya.
+   Sesi yang sudah Administrator memakai jalur langsung (tanpa scheduled task).
 3. **Cache CDN `raw.githubusercontent.com`** (max-age 300 detik) menyajikan versi lama → installer
    mengunci ke commit SHA lewat GitHub API sebelum mengunduh.
 4. **Konfigurasi baru harus memuat default Windows.** Kalau `sshd_config` hanya berisi blok

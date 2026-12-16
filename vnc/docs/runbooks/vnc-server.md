@@ -46,8 +46,10 @@ Semua perintah dijalankan dari folder `vnc/` repo ini (repo publik `CreatorB/h4c
    MSI tidak menulis nilai itu, skrip menulisnya sendiri (format DES yang sama dengan
    UltraVNC/TigerVNC) lalu menyalakan ulang service.
 4. Service `tvnserver` dijalankan dan disetel startup `Automatic`.
-5. Uji login: skrip melakukan handshake RFB ke `127.0.0.1:5900`. Baris
+5. Uji login: skrip melakukan handshake RFB ke alamat IP LAN perangkat (port 5900). Baris
    `Status sandi : terverifikasi` berarti viewer pasti bisa masuk dengan sandi tersebut.
+   Koneksi dari `127.0.0.1` ditolak TightVNC secara bawaan (`AllowLoopback=0`), jadi
+   jangan pakai loopback sebagai alat cek.
 
 ## Pemasangan Linux
 
@@ -56,7 +58,9 @@ Semua perintah dijalankan dari folder `vnc/` repo ini (repo publik `CreatorB/h4c
    curl -fsSL https://raw.githubusercontent.com/CreatorB/h4ck/main/vnc/install.sh | bash
    ```
 2. Paket yang dipasang: `tightvncserver` (Debian/Ubuntu) atau `tightvnc` (Fedora/openSUSE).
-   Server dijalankan sebagai `Xvnc`/`Xtightvnc` pada display `:1` (port 5901).
+   Server dijalankan sebagai `Xvnc`/`Xtightvnc` pada display `:1` (port 5901). Bila systemd
+   tersedia, skrip membuat unit `h4ck-vnc.service`, mengaktifkannya (autostart saat boot),
+   lalu menjalankannya. Tanpa systemd, Xvnc hanya berjalan sebagai proses latar.
 3. File sandi ditulis ke `~/.vnc/passwd` (mode 600) memakai format obfuscasi DES standar
    VNC, dihitung dengan `openssl enc -des-ecb`.
 

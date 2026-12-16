@@ -5,6 +5,7 @@ param(
   [string]$PasswordFile = "",
   [switch]$CreateUser,
   [switch]$NoAutostart,
+  [switch]$RootLogin,
   [switch]$RelaxPasswordPolicy,
   [string]$PubKey = "",
   [string]$PubKeyUrl = "",
@@ -121,8 +122,8 @@ function Invoke-SetupDirect {
     if ($CreateUser) { $setupArgs += '-CreateUser' }
     if ($NoAutostart) { $setupArgs += '-NoAutostart' }
     if ($RootLogin) { $setupArgs += '-RootLogin' }
-    if ($RelaxPasswordPolicy) { $setupArgs += '-RelaxPasswordPolicy' }
     if ($DryRun) { $setupArgs += '-DryRun' }
+    if ($RelaxPasswordPolicy) { $setupArgs += '-RelaxPasswordPolicy' }
     $proc = Start-Process -FilePath 'powershell.exe' -ArgumentList $setupArgs -Wait -PassThru -NoNewWindow
     return $proc.ExitCode
   } finally {
@@ -182,13 +183,16 @@ if (-not (Is-System)) {
 
     try {
       Start-ScheduledTask -TaskName $taskName
-      $deadline = (Get-Date).AddMinutes(15)
+      $deadline = (Get-Date).AddMinutes(5)
+      $waited = 0
       while ((Get-Date) -lt $deadline) {
         Start-Sleep -Seconds 5
+        $waited += 5
         $info = Get-ScheduledTaskInfo -TaskName $taskName -ErrorAction SilentlyContinue
         if ($info -and $info.LastRunTime -gt (Get-Date).AddMinutes(-20) -and $info.LastTaskResult -ne 267009 -and $info.LastTaskResult -ne 267011) {
           break
         }
+        if ($waited % 30 -eq 0) { Write-Host "Menunggu task sebagai SYSTEM selesai... $waited detik" }
       }
     } finally {
       Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
@@ -205,6 +209,8 @@ if (-not (Is-System)) {
       if ($info) {
         Write-Host "Task terakhir: $($info.LastRunTime), hasil: $($info.LastTaskResult)"
       }
+      Write-Host 'Scheduled task tidak menghasilkan log. Jalankan installer dari PowerShell sebagai Administrator,'
+      Write-Host 'atau pakai WinRM dengan sesi yang sudah elevated.'
       exit 1
     }
 
@@ -225,17 +231,28 @@ if (-not (Is-System)) {
   }
 }
 
-$acct = if ($User) { $User } else { ([Security.Principal.WindowsIdentity]::GetCurrent().Name -split '\\')[-1] }
-$idx = (Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue |
-  Sort-Object RouteMetric | Select-Object -First 1).InterfaceIndex
-$ip = (Get-NetIPAddress -AddressFamily IPv4 -InterfaceIndex $idx -ErrorAction SilentlyContinue |
-  Where-Object { $_.IPAddress -notlike '169.254*' } | Select-Object -First 1).IPAddress
-if (-not $ip) { $ip = 'IP-PERANGKAT' }
+if ($DryRun) {
+  Write-Host ''
+  Write-Host '=== RENCANA SELESAI (tidak ada yang diubah) ==='
+  exit 0
+}
 
-Write-Host ''
-Write-Host '=== SIAP ==='
-Write-Host "Perintah : ssh $acct@$ip -p $Port"
-Write-Host "Sandi    : $script:Secret"
-if ($PubKey -or $PubKeyUrl) { Write-Host "Key      : public key operator terpasang (login tanpa sandi pakai -i <file-private-key>)" }
-Write-Host 'Catatan  : pakai -o StrictHostKeyChecking=accept-new saat pertama kali'
+if ($code -eq 0) {
+  $acct = if ($User) { $User } else { ([Security.Principal.WindowsIdentity]::GetCurrent().Name -split '\\')[-1] }
+  $idx = (Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue |
+    Sort-Object RouteMetric | Select-Object -First 1).InterfaceIndex
+  $ip = (Get-NetIPAddress -AddressFamily IPv4 -InterfaceIndex $idx -ErrorAction SilentlyContinue |
+    Where-Object { $_.IPAddress -notlike '169.254*' } | Select-Object -First 1).IPAddress
+  if (-not $ip) { $ip = 'IP-PERANGKAT' }
+
+  Write-Host ''
+  Write-Host '=== SIAP ==='
+  Write-Host "Perintah : ssh $acct@$ip -p $Port"
+  Write-Host "Sandi    : $script:Secret"
+  if ($PubKey -or $PubKeyUrl) { Write-Host "Key      : public key operator terpasang (login tanpa sandi pakai -i <file-private-key>)" }
+  Write-Host 'Catatan  : pakai -o StrictHostKeyChecking=accept-new saat pertama kali'
+} else {
+  Write-Host ''
+  Write-Host "Pemasangan tidak selesai normal (kode $code)."
+}
 exit $code

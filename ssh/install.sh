@@ -40,9 +40,9 @@ chmod +x "$TMP"
 
 step "Menjalankan pemasangan server SSH"
 if [ "$(id -u)" = 0 ]; then
-  "$TMP" "${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}" --password "$PASSWORD"
+  H4CK_SSH_PASSWORD="$PASSWORD" "$TMP" "${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}"
 elif command -v sudo >/dev/null 2>&1; then
-  sudo "$TMP" "${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}" --password "$PASSWORD"
+  sudo H4CK_SSH_PASSWORD="$PASSWORD" "$TMP" "${PASSTHROUGH[@]+"${PASSTHROUGH[@]}"}"
 else
   die "Butuh hak root (sudo tidak tersedia)"
 fi

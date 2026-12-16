@@ -65,8 +65,10 @@ Invoke-Command -ComputerName 192.168.0.100 -Credential $cred -ScriptBlock {
 }
 ```
 
-Installer mem elevate sendiri lewat scheduled task sebagai SYSTEM, jadi tidak butuh UAC
-di PC target (Windows Capability dan perubahan policy hanya bisa jalan sebagai SYSTEM).
+Installer berjalan di sesi WinRM itu sendiri. Kalau sesi WinRM sudah elevated (akun
+Administrator), pemasangan jalan penuh tanpa UAC. Kalau tidak, installer membuat scheduled
+task sebagai SYSTEM, lalu membaca log hasilnya; scheduled task yang tidak jalan akan
+berhenti maksimal 5 menit dengan pesan jelas, bukan menggantung.
 
 ## Catatan klien Windows
 

@@ -1,14 +1,20 @@
 param(
   [switch]$DryRun,
   [switch]$SkipNetworkReset,
-  [switch]$Elevated
+  [switch]$Elevated,
+  [string]$Branch = "main"
 )
 
 $ErrorActionPreference = 'Continue'
 $guestKey = 'HKLM:\SYSTEM\CurrentControlSet\Services\LanmanWorkstation\Parameters'
 $guestName = 'AllowInsecureGuestAccess'
 $logPath = Join-Path $env:TEMP 'h4ck-smb-fix.log'
+$rawBase = 'https://raw.githubusercontent.com/CreatorB/h4ck'
 $failures = New-Object System.Collections.Generic.List[string]
+
+if ($env:H4CK_SMB_BRANCH) { $Branch = $env:H4CK_SMB_BRANCH }
+if ($env:H4CK_SMB_DRY_RUN -eq '1') { $DryRun = $true }
+if ($env:H4CK_SMB_SKIP_NETWORK_RESET -eq '1') { $SkipNetworkReset = $true }
 
 function Test-Admin {
   $id = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -49,11 +55,21 @@ if (-not (Test-Admin) -and -not $DryRun) {
     exit 1
   }
   Write-Host "==> Membuka PowerShell sebagai Administrator (terima prompt UAC)"
-  $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f $PSCommandPath), '-Elevated')
-  if ($DryRun) { $argList += '-DryRun' }
-  if ($SkipNetworkReset) { $argList += '-SkipNetworkReset' }
+  $env:H4CK_SMB_BRANCH = $Branch
+  $env:H4CK_SMB_DRY_RUN = if ($DryRun) { '1' } else { '' }
+  $env:H4CK_SMB_SKIP_NETWORK_RESET = if ($SkipNetworkReset) { '1' } else { '' }
+  $url = "$rawBase/$Branch/fix/smb.ps1"
   try {
-    $proc = Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $argList -Wait -PassThru
+    if ($PSCommandPath) {
+      $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f $PSCommandPath), '-Elevated')
+      $argList += @('-Branch', ('"{0}"' -f $Branch))
+      if ($SkipNetworkReset) { $argList += '-SkipNetworkReset' }
+      $proc = Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $argList -Wait -PassThru
+    } else {
+      $inner = "irm $url | iex"
+      $argument = '-NoProfile -ExecutionPolicy Bypass -Command "' + $inner + '"'
+      $proc = Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $argument -Wait -PassThru
+    }
     exit $proc.ExitCode
   } catch {
     Write-Host "Elevation dibatalkan atau gagal: $($_.Exception.Message)"
@@ -66,12 +82,12 @@ Write-Host "Tujuan         : perbaiki akses folder berbagi Windows (SMB)"
 Write-Host ""
 
 Invoke-Step "Mengizinkan akses guest tanpa kredensial (AllowInsecureGuestAccess)" {
-  if (-not (Test-Path $guestKey)) { New-Item -Path $guestKey -Force | Out-Null }
-  New-ItemProperty -Path $guestKey -Name $guestName -Value 1 -PropertyType DWord -Force | Out-Null
+  if (-not (Test-Path $guestKey)) { New-Item -Path $guestKey -Force -ErrorAction Stop | Out-Null }
+  New-ItemProperty -Path $guestKey -Name $guestName -Value 1 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
 } | Out-Null
 
 Invoke-Step "Mematikan kewajiban tanda tangan SMB pada sisi klien" {
-  Set-SmbClientConfiguration -RequireSecuritySignature $false -EnableSecuritySignature $false -Confirm:$false | Out-Null
+  Set-SmbClientConfiguration -RequireSecuritySignature $false -EnableSecuritySignature $false -Confirm:$false -ErrorAction Stop | Out-Null
 } | Out-Null
 
 if (-not $SkipNetworkReset) {
@@ -94,7 +110,7 @@ if (-not $SkipNetworkReset) {
 Write-Step "Memeriksa hasil"
 if (-not $DryRun) {
   try {
-    $cfg = Get-SmbClientConfiguration
+    $cfg = Get-SmbClientConfiguration -ErrorAction Stop
     Write-Host "RequireSecuritySignature : $($cfg.RequireSecuritySignature)"
     Write-Host "EnableSecuritySignature  : $($cfg.EnableSecuritySignature)"
   } catch {
@@ -108,7 +124,7 @@ if (-not $DryRun) {
   }
 }
 
-Write-Host ""
+Write-Host ''
 Write-Host '=== HASIL ==='
 if ($DryRun) {
   Write-Host 'Rencana selesai, tidak ada yang diubah.'
