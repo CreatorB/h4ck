@@ -47,6 +47,27 @@ Langkah 3 sampai 5 membuat Windows perlu restart agar berlaku penuh.
 | `--dry-run` | Menampilkan rencana tanpa mengubah apa pun. |
 | `--skip-network-reset` | Lewati reset Winsock dan TCP/IP (butuh restart tidak langsung). |
 | `--test-path UNC` | Setelah perbaikan, uji akses nyata ke folder berbagi (mis. `\\192.168.50.100\Server File`) dan cetak isinya. |
+| `--server` | Mode server: siapkan mesin ini sebagai server share yang bisa diakses tanpa kredensial. |
+| `--share NAMA` | Nama share yang diberi akses `Everyone` (mode server). |
+
+## Mode server
+
+Dijalankan di mesin yang holds folder berbagi:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File smb.ps1 -ServerMode -ShareName 'Server File'
+```
+
+Yang diubah: `RestrictNullSessAccess=0`, `LimitBlankPasswordUse=0`, `RestrictAnonymous=0`,
+restart `LanmanServer`, aturan firewall `File and Printer Sharing (SMB-In)` untuk port 445,
+dan share diberi akses `Everyone`. Semua bisa dikembalikan:
+
+```powershell
+Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters' -Name RestrictNullSessAccess -Value 1
+Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters' -Name LimitBlankPasswordUse -Value 1
+Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' -Name RestrictAnonymous -Value 1
+Restart-Service LanmanServer
+```
 
 Contoh sekaligus memperbaiki lalu menguji:
 

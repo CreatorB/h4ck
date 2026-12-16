@@ -2,6 +2,8 @@ param(
   [switch]$DryRun,
   [switch]$SkipNetworkReset,
   [switch]$Elevated,
+  [switch]$ServerMode,
+  [string]$ShareName = "",
   [string]$TestPath = "",
   [string]$Branch = "main"
 )
@@ -100,6 +102,55 @@ if (-not (Test-Admin) -and -not $DryRun) {
 Write-Host "Sistem operasi : Windows"
 Write-Host "Tujuan         : perbaiki akses folder berbagi Windows (SMB)"
 Write-Host ""
+
+if ($ServerMode) {
+  Write-Step "Mode server: mengizinkan akses guest ke folder berbagi"
+  $serverParams = 'HKLM:\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters'
+  $lsa = 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa'
+  Invoke-Step "RestrictNullSessAccess = 0 (null session boleh ke semua share)" {
+    New-ItemProperty -Path $serverParams -Name 'RestrictNullSessAccess' -Value 0 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
+  } | Out-Null
+  Invoke-Step "LimitBlankPasswordUse = 0 (akun Guest tanpa sandi boleh masuk)" {
+    New-ItemProperty -Path $serverParams -Name 'LimitBlankPasswordUse' -Value 0 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
+  } | Out-Null
+  Invoke-Step "RestrictAnonymous = 0 (server tidak membatasi enumerate)" {
+    New-ItemProperty -Path $lsa -Name 'RestrictAnonymous' -Value 0 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
+  } | Out-Null
+  Invoke-Step "Restart layanan LanmanServer" {
+    Restart-Service LanmanServer -Force -ErrorAction Stop
+  } | Out-Null
+  Invoke-Step "Aturan firewall SMB-In aktif untuk port 445" {
+    $rule = Get-NetFirewallRule -DisplayName 'File and Printer Sharing (SMB-In)' -ErrorAction SilentlyContinue
+    if ($rule) {
+      $rule | Set-NetFirewallRule -Enabled True -Direction Inbound -Action Allow -Profile Any -ErrorAction SilentlyContinue
+    } else {
+      New-NetFirewallRule -DisplayName 'File and Printer Sharing (SMB-In)' -Enabled True -Direction Inbound -Protocol TCP -Action Allow -LocalPort 445 -Profile Any -ErrorAction Stop | Out-Null
+    }
+  } | Out-Null
+  if ($ShareName) {
+    Invoke-Step "Share '$ShareName' memberi akses Everyone" {
+      $share = Get-SmbShare -Name $ShareName -ErrorAction Stop
+      $acl = Get-SmbShareAccess -Name $ShareName -ErrorAction SilentlyContinue
+      if (-not ($acl | Where-Object { $_.AccountName -eq 'Everyone' -and $_.AccessControlType -eq 'Allow' })) {
+        Grant-SmbShareAccess -Name $ShareName -AccountName 'Everyone' -AccessRight Full -Force -ErrorAction Stop | Out-Null
+      }
+      Write-Host "  Path share: $($share.Path)"
+    } | Out-Null
+  }
+  Write-Host ''
+  Write-Host '=== HASIL SERVER ==='
+  if ($DryRun) {
+    Write-Host 'Rencana selesai, tidak ada yang diubah.'
+  } elseif ($failures.Count -eq 0) {
+    Write-Host 'Server siap melayani akses guest.'
+  } else {
+    Write-Host "Ada $($failures.Count) langkah gagal:"
+    foreach ($f in $failures) { Write-Host "  - $f" }
+  }
+  Write-Host "Log: $logPath"
+  if ($failures.Count -gt 0) { exit 1 }
+  exit 0
+}
 
 Invoke-Step "Mengizinkan akses guest tanpa kredensial (AllowInsecureGuestAccess)" {
   if (-not (Test-Path $guestKey)) { New-Item -Path $guestKey -Force -ErrorAction Stop | Out-Null }
