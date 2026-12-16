@@ -1,5 +1,6 @@
 <?php
-$h4ckDavPass = getenv('H4CK_DAV_PASS');
+$h4ckDavDefaultPass = 'GANTI-SANDI-INI';
+$h4ckDavPass = $_SERVER['H4CK_DAV_PASS'] ?? getenv('H4CK_DAV_PASS');
 if ($h4ckDavPass === false || $h4ckDavPass === '') {
     $h4ckDavPassFile = dirname(__DIR__) . '/.h4ck-dav-pass';
     if (is_readable($h4ckDavPassFile)) {
@@ -7,9 +8,15 @@ if ($h4ckDavPass === false || $h4ckDavPass === '') {
     }
 }
 if ($h4ckDavPass === false || $h4ckDavPass === '') {
-    $h4ckDavPass = 'GANTI-SANDI-INI';
+    $h4ckDavPass = $h4ckDavDefaultPass;
 }
-$h4ckDavRootEnv = getenv('H4CK_DAV_ROOT');
+$h4ckDavRootEnv = $_SERVER['H4CK_DAV_ROOT'] ?? getenv('H4CK_DAV_ROOT');
+if ($h4ckDavRootEnv === false || $h4ckDavRootEnv === '') {
+    $h4ckDavRootFile = dirname(__DIR__) . '/.h4ck-dav-root';
+    if (is_readable($h4ckDavRootFile)) {
+        $h4ckDavRootEnv = trim((string) file_get_contents($h4ckDavRootFile));
+    }
+}
 if ($h4ckDavRootEnv === false || $h4ckDavRootEnv === '') {
     $h4ckDavRoot = dirname(__DIR__) . '/share';
 } else {
@@ -19,10 +26,23 @@ if (!is_dir($h4ckDavRoot)) {
     @mkdir($h4ckDavRoot, 0775, true);
 }
 if (!is_dir($h4ckDavRoot)) {
+    error_log('h4ck dav: folder share belum ada');
     header('Content-Type: text/plain; charset=utf-8');
     http_response_code(500);
-    echo "500 Folder share belum ada: $h4ckDavRoot\n";
+    echo "500 Folder share belum ada. Periksa H4CK_DAV_ROOT atau berkas .h4ck-dav-root.\n";
     exit;
+}
+$h4ckDavDocRoot = str_replace('\\', '/', (string) ($_SERVER['DOCUMENT_ROOT'] ?? ''));
+$h4ckDavRealRoot = realpath($h4ckDavRoot);
+if ($h4ckDavDocRoot !== '' && $h4ckDavRealRoot !== false) {
+    $h4ckDavRealDoc = rtrim(str_replace('\\', '/', (string) realpath($h4ckDavDocRoot)), '/');
+    if ($h4ckDavRealDoc !== '' && strpos(str_replace('\\', '/', $h4ckDavRealRoot), $h4ckDavRealDoc . '/') === 0) {
+        error_log('h4ck dav: folder share berada di dalam document root');
+        header('Content-Type: text/plain; charset=utf-8');
+        http_response_code(500);
+        echo "500 Folder share berada di dalam document root. Pindahkan ke luar folder web.\n";
+        exit;
+    }
 }
 
 $h4ckDavMethod = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
@@ -50,8 +70,16 @@ function h4ckDavFail(int $code, string $message): void
     exit;
 }
 
-function h4ckDavAuthenticate(string $expected): void
+function h4ckDavAuthenticate(string $expected, string $defaultPass): void
 {
+    if ($expected === $defaultPass) {
+        error_log('h4ck dav: sandi belum diatur, permintaan ditolak');
+        header('Content-Type: text/plain; charset=utf-8');
+        header('Warning: 199 h4ck "Sandi WebDAV belum diatur"');
+        http_response_code(500);
+        echo "500 Sandi WebDAV belum diatur. Isi berkas .h4ck-dav-pass di luar folder web, atau set H4CK_DAV_PASS.\n";
+        exit;
+    }
     $header = '';
     if (isset($_SERVER['HTTP_AUTHORIZATION'])) {
         $header = (string) $_SERVER['HTTP_AUTHORIZATION'];
@@ -91,6 +119,9 @@ function h4ckDavResolve(string $root, string $uriPath): ?array
             continue;
         }
         if ($segment === '..') {
+            return null;
+        }
+        if (strpos($segment, "\0") !== false) {
             return null;
         }
         $segments[] = $segment;
@@ -178,8 +209,14 @@ function h4ckDavEtag(string $path): string
 
 function h4ckDavHref(array $segments): string
 {
+    global $h4ckDavScript;
     $href = '/' . implode('/', array_map('rawurlencode', $segments));
-    return $href === '/' ? '/' : rtrim($href, '/');
+    $href = rtrim($href, '/');
+    $prefix = rtrim((string) $h4ckDavScript, '/');
+    if ($href === '') {
+        return $prefix . '/';
+    }
+    return $prefix . $href;
 }
 
 function h4ckDavCollection(string $path, array $segments): string
@@ -191,7 +228,7 @@ function h4ckDavCollection(string $path, array $segments): string
     sort($entries);
     $xml = '';
     foreach ($entries as $entry) {
-        if ($entry === '.' || $entry === '..') {
+        if ($entry === '.' || $entry === '..' || $entry[0] === '.') {
             continue;
         }
         $child = $path . '/' . $entry;
@@ -234,7 +271,7 @@ function h4ckDavListing(string $path, array $segments): string
     sort($entries);
     $rows = '';
     foreach ($entries as $entry) {
-        if ($entry === '.' || $entry === '..') {
+        if ($entry === '.' || $entry === '..' || $entry[0] === '.') {
             continue;
         }
         $child = $path . '/' . $entry;
@@ -254,7 +291,7 @@ function h4ckDavListing(string $path, array $segments): string
         . '<table><tr><th>Nama</th><th>Ukuran</th><th>Diubah</th></tr>' . $rows . '</table></body></html>';
 }
 
-h4ckDavAuthenticate($h4ckDavPass);
+h4ckDavAuthenticate($h4ckDavPass, $h4ckDavDefaultPass);
 
 header('DAV: 1,2');
 header('MS-Author-Via: DAV');
@@ -374,6 +411,7 @@ switch ($h4ckDavMethod) {
         if (!h4ckDavInside($h4ckDavRoot, $parent)) {
             h4ckDavFail(403, 'Forbidden');
         }
+        $h4ckDavExisted = file_exists($h4ckDavTarget);
         $input = fopen('php://input', 'rb');
         if ($input === false) {
             h4ckDavFail(500, 'Cannot read request body');
@@ -397,7 +435,7 @@ switch ($h4ckDavMethod) {
             @unlink($temp);
             h4ckDavFail(500, 'Cannot store file');
         }
-        $existed = isset($_SERVER['HTTP_OVERWRITE']) ? strtoupper((string) $_SERVER['HTTP_OVERWRITE']) !== 'F' : true;
+        $existed = $h4ckDavExisted;
         header('ETag: ' . h4ckDavEtag($h4ckDavTarget));
         http_response_code($existed ? 204 : 201);
         exit;
@@ -424,7 +462,16 @@ switch ($h4ckDavMethod) {
         if (file_exists($h4ckDavTarget)) {
             h4ckDavFail(405, 'Already exists');
         }
-        if (trim((string) file_get_contents('php://input')) !== '') {
+        $h4ckDavBody = '';
+        $h4ckDavStream = fopen('php://input', 'rb');
+        if ($h4ckDavStream !== false) {
+            $h4ckDavBody = (string) fread($h4ckDavStream, 4097);
+            fclose($h4ckDavStream);
+        }
+        if (strlen($h4ckDavBody) > 4096) {
+            h4ckDavFail(413, 'Payload Too Large');
+        }
+        if (trim($h4ckDavBody) !== '') {
             h4ckDavFail(415, 'Unsupported Media Type');
         }
         if (!@mkdir($h4ckDavTarget, 0775)) {

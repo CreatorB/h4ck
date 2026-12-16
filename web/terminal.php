@@ -1,7 +1,7 @@
 <?php
 date_default_timezone_set('Asia/Jakarta');
 
-$h4ckPass = getenv('H4CK_WEB_PASS');
+$h4ckPass = $_SERVER['H4CK_WEB_PASS'] ?? getenv('H4CK_WEB_PASS');
 if ($h4ckPass === false || $h4ckPass === '') {
     $h4ckPassFile = dirname(__DIR__) . '/.h4ck-web-pass';
     if (is_readable($h4ckPassFile)) {
@@ -13,6 +13,16 @@ if ($h4ckPass === false || $h4ckPass === '') {
 }
 define('PASS', $h4ckPass);
 define('PASS_IS_DEFAULT', $h4ckPass === 'GANTI-SANDI-INI');
+
+function h4ckWebHome(): string
+{
+    $home = getenv('HOME');
+    if ($home === false || $home === '') {
+        $user = getenv('USER');
+        $home = ($user !== false && $user !== '') ? '/home/' . $user : sys_get_temp_dir();
+    }
+    return $home;
+}
 
 session_set_cookie_params([
     'httponly' => true,
@@ -108,7 +118,7 @@ function getSelectedNodeVersion(array $versions): ?string {
 function buildNodeEnv(): array {
     $versions = findNodeVersions();
     $selected = getSelectedNodeVersion($versions);
-    $home = getenv('HOME') ?: '/home/syathiby';
+    $home = h4ckWebHome();
 
     $basePath = '/usr/local/cpanel/3rdparty/lib/path-bin:/usr/share/Modules/bin:/usr/local/bin:/bin:/usr/bin:/usr/local/sbin:/usr/sbin';
     $nodeBin = ($selected && isset($versions[$selected])) ? $versions[$selected]['bin'] : null;
@@ -365,8 +375,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['cmd']) && isset($_GET
         exit;
     }
 
-    if (preg_match('/^cd\s*(.*)$/', $cmd, $m)) {
-        $target = trim($m[1]) ?: (getenv('HOME') ?: '/home/syathiby');
+    if (preg_match('/^cd(?:\s+(.*))?$/', $cmd, $m)) {
+        $target = isset($m[1]) ? trim($m[1]) : '';
+        if ($target === '') {
+            $target = h4ckWebHome();
+        }
         if (@chdir($target)) {
             $_SESSION['cwd'] = getcwd();
             echo "__CWD__:" . getcwd() . "\n";
