@@ -150,6 +150,21 @@ function Test-VncPassword([string]$targetHost, [int]$targetPort, [string]$plain)
   }
 }
 
+function Ensure-FirewallRule([int]$targetPort, [string]$ruleName, [string]$display) {
+  try {
+    $rule = Get-NetFirewallRule -Name $ruleName -ErrorAction SilentlyContinue
+    if (-not $rule) {
+      New-NetFirewallRule -Name $ruleName -DisplayName $display -Enabled True -Direction Inbound -Protocol TCP -Action Allow -LocalPort $targetPort -Profile Any -ErrorAction Stop | Out-Null
+      return $true
+    }
+    $rule | Get-NetFirewallPortFilter -ErrorAction SilentlyContinue | Set-NetFirewallPortFilter -Protocol TCP -LocalPort $targetPort -ErrorAction SilentlyContinue
+    $rule | Set-NetFirewallRule -Enabled True -Direction Inbound -Action Allow -Profile Any -ErrorAction SilentlyContinue
+    return $true
+  } catch {
+    return $false
+  }
+}
+
 function Get-LocalIPv4 {
   $idx = (Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue |
     Sort-Object RouteMetric | Select-Object -First 1).InterfaceIndex
@@ -404,21 +419,19 @@ if ($NoVerify) {
   }
 }
 
-$firewallOk = $false
-try {
-  $rule = Get-NetFirewallRule -ErrorAction Stop | Where-Object { $_.DisplayName -like '*TightVNC*' -and $_.Enabled -eq 'True' }
-  if ($rule) { $firewallOk = $true }
-} catch {
-  $firewallOk = $false
-}
-$firewallText = if ($firewallOk) { 'aturan firewall TightVNC aktif' } else { 'aturan firewall TightVNC belum diverifikasi' }
+$firewallOk = Ensure-FirewallRule $Port 'h4ck-vnc-rfb-in' 'TightVNC Server (RFB, h4ck)'
+$httpOk = Ensure-FirewallRule $HttpPort 'h4ck-vnc-http-in' 'TightVNC Server (Web, h4ck)'
+if (-not $firewallOk) { Write-Warn "Aturan firewall untuk port $Port tidak bisa dibuat atau diubah." }
+$firewallText = if ($firewallOk) { "port $Port terbuka di firewall" } else { "aturan firewall port $Port belum terverifikasi" }
+if ($httpOk) { $firewallText += ", port $HttpPort terbuka" }
 
 Write-Host ''
 Add-Summary '=== SIAP ==='
 Add-Summary "Alamat VNC    : $ip`:$Port"
 Add-Summary "Sandi          : $Password"
 Add-Summary "Port web       : http://$ip`:$HttpPort"
-Add-Summary "Service        : $serviceName (port $Port, $firewallText)"
+Add-Summary "Service        : $serviceName (port $Port)"
+Add-Summary "Firewall       : $firewallText"
 if ($verified) {
   Add-Summary 'Status sandi   : terverifikasi (login VNC berhasil)'
 } else {
