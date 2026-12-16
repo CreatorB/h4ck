@@ -8,7 +8,7 @@ param(
   [string]$AllowIp = "127.0.0.1,192.168.0.0/16",
   [string]$Bind = "127.0.0.1",
   [string]$InstallDir = "",
-  [string]$Release = "dav-v1.0.0",
+  [string]$Release = "dav-v1.1.0",
   [switch]$NoAutostart,
   [switch]$DryRun
 )

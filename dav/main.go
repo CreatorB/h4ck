@@ -123,8 +123,13 @@ func buildHandler(opt options) (http.Handler, error) {
 		},
 	}
 
+	ui, err := newUIHandler(prefix, opt.root, handler)
+	if err != nil {
+		return nil, err
+	}
+
 	mux := http.NewServeMux()
-	mux.Handle(prefix+"/", handler)
+	mux.Handle(prefix+"/", ui)
 	mux.Handle(prefix, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, prefix+"/", http.StatusMovedPermanently)
 	}))

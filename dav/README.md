@@ -23,6 +23,8 @@ curl -fsSL https://raw.githubusercontent.com/CreatorB/h4ck/main/dav/install.sh |
 | Path | Isi |
 |---|---|
 | `main.go` | Server: flag `-addr`, `-root`, `-prefix`, `-user`, `-pass`, `-allow-ip`. |
+| `ui.go` | UI file manager untuk browser: daftar berkas, unggah, buat folder, hapus. |
+| `ui.html` | Template halaman daftar berkas (di-embed ke binary). |
 | `main_test.go` | Tes PROPFIND, PUT, GET, DELETE, MKCOL, login, daftar IP, path traversal. |
 | `install.ps1` | Pemasangan Windows: unduh binary, scheduled task, firewall, cetak URL. |
 | `install.sh` | Pemasangan Linux/macOS: unduh binary, service `systemd --user`. |
@@ -46,6 +48,23 @@ sub-repo resmi Go. Alasannya: klien Windows (WebClient), Office, dan Explorer
 membutuhkan `LOCK`/`UNLOCK` yang benar, dan Paket ini sudah menangani detail protokol
 itu. Tanpa dependensi luar, `PROPFIND`, `PUT`, dan `MKCOL` harus ditulis manual,
 dan klien Windows sering gagal membukanya.
+
+## UI di browser
+
+Browser tidak bisa bicara protokol WebDAV, jadi `GET` pada folder dilayani halaman
+HTML biasa: daftar berkas seperti file manager, plus formulir unggah, buat folder, dan
+hapus. Klien WebDAV (Explorer, Office, `net use`) tetap memakai `PROPFIND`, `PUT`,
+dan `DELETE` seperti biasa.
+
+| Yang | Dipakai browser | Dipakai klien WebDAV |
+|---|---|---|
+| Melihat daftar | `GET` pada folder (HTML) | `PROPFIND` (207 Multi-Status) |
+| Mengunggah | formulir `POST` | `PUT` |
+| Membuat folder | formulir `POST` | `MKCOL` |
+| Menghapus | tautan `?action=delete` | `DELETE` |
+
+Tautan unduh memakai `?download=1` supaya berkas diunduh, bukan dibuka di browser.
+Semua aksi lewat browser memakai token satu kali proses sebagai pelindung.
 
 ## Perbedaan dengan `web/dav/`
 

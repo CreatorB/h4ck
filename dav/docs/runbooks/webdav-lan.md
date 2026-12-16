@@ -87,6 +87,24 @@ sudah RuleLL. Kalau listen di `0.0.0.0`, buka portnya:
 New-NetFirewallRule -DisplayName "h4ck WebDAV (8891)" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8891 -Profile Private
 ```
 
+## Membuka di browser
+
+Alamat `http://<ip-pc>/file/` menampilkan daftar berkas seperti file manager:
+nama, ukuran, waktu ubah, tautan unduh, dan hapus. Di bagian atas ada formulir unggah
+berkas dan buat folder baru.
+
+| Tindakan | Yang terjadi |
+|---|---|
+| Klik nama folder | Masuk ke folder (breadcrumb di atas bisa diklik) |
+| Klik nama berkas | Berkas dibuka atau diunduh (pakai `?download=1` untuk unduh) |
+| Unggah berkas | Formulir `POST`, berkas masuk ke folder aktif |
+| Buat | Formulir `POST`, folder baru dibuat di folder aktif |
+| Hapus | Menghapus berkas atau folder (kosongkan recycle bin) |
+
+Browser biasa tidak bisa membaca daftar WebDAV, jadi halaman HTML ini yang dipakai
+untuk melihat isi lewat browser. Untuk dealings dari Excel/Office tetap pakai drive
+yang dipetakan (`net use`).
+
 ## Memakai dari PC lain
 
 ```cmd
