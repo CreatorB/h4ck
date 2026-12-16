@@ -94,7 +94,8 @@ lokal sementara sehingga lebih cepat.
 |---|---|
 | `System error 53 / network path not found` | Service `WebClient` mati, atau URL salah. Cek `Get-Service WebClient`. |
 | `Logon failure` / `401` | Sandi WebDAV salah. Uji dengan `curl -u :sandi -X PROPFIND https://domain-kamu/dav.php/`. |
+| `500 Sandi WebDAV belum diatur` | Berkas `.h4ck-dav-pass` belum diisi di luar web root. WebDAV sengaja menolak melayani sampai sandi diatur. |
 | `The system cannot find the path specified` saat memetakan | Nama folder WebDAV harus diawali `https://` dan layanan WebClient harus berjalan. |
-| File yang diunggah tidak muncul | Folder share berbeda dari yang dibaca `dav.php`. Cek `H4CK_DAV_ROOT` atau isi `--share` saat pemasangan. |
+| File yang diunggah tidak muncul | Folder share berbeda dari yang dibaca `dav.php`. Folder share dicatat installer di berkas `.h4ck-dav-root` satu level di luar web root, dan di `SetEnv H4CK_DAV_ROOT` di blok `.htaccess`. Cek keduanya, atau jalankan ulang installer dengan `--share` yang benar. |
 | `Error 0x80070035` / path tidak ditemukan di drive | Berkas WebClient tidak punya izin baca; jalankan prompt sebagai Administrator. |
 | Excel tidak bisa menyimpan | Kunci berkas dari proses lain masih ada, atau drive WebDAV terputus (koneksi 30 menit idle). Simpan ulang setelah menyambung kembali. |

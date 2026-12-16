@@ -22,8 +22,8 @@ web root, lalu nilai bawaan di dalam `terminal.php`.
 Cara paling aman (berkas di luar web root):
 
 ```bash
-printf '%s' 'sandi-kamu' > ~/share/../.h4ck-web-pass
-chmod 600 ~/../.h4ck-web-pass
+printf '%s' 'sandi-kamu' > ~/.h4ck-web-pass
+chmod 600 ~/.h4ck-web-pass
 ```
 
 Alternatif lewat `.htaccess` (jangan lupa HTTPS):
@@ -48,7 +48,7 @@ Selama sandi masih bawaan, halaman terminal menampilkan pita merah peringatan.
 ## 4. Setelah selesai
 
 1. Hapus `terminal.php` dari hosting.
-2. Hapus berkas sandi `.h4ck-web-pass`.
+2. Hapus berkas sandi `.h4ck-web-pass` dan `.h4ck-dav-pass`.
 3. Cabut aturan `.htaccess` blok `h4ck-web` bila sudah tidak diperlukan.
 4. Ganti sandi kalau sempat dipakai di publik.
 

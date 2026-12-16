@@ -1,7 +1,7 @@
 # h4ck
 
-Kumpulan tool akses perangkat jarak jauh. Saat ini ada tiga tool: **SSH** (`ssh/`),
-**VNC** (`vnc/`), dan **Perbaikan SMB** (`fix/`).
+Kumpulan tool akses perangkat jarak jauh. Saat ini ada empat tool: **SSH** (`ssh/`),
+**VNC** (`vnc/`), **Perbaikan SMB** (`fix/`), dan **Web terminal + share WebDAV** (`web/`).
 Repo publik; dipakai sendiri, bukan library orang lain.
 
 Bagian dari workspace `../../`. **Aturan wajib, standar hasil, dan alur kerja ada di

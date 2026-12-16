@@ -35,7 +35,8 @@ Opsi penting:
 |---|---|
 | `--dir PATH` / `-Dir` | Folder web root (default: folder sekarang). |
 | `--share PATH` / `-Share` | Folder share WebDAV (default: satu level di luar web root). |
-| `--pass SANDI` / `-Password` | Tulis sandi ke berkas `.h4ck-web-pass` di luar web root. |
+| `--pass SANDI` / `-Password` | Tulis sandi terminal ke berkas `.h4ck-web-pass` di luar web root. |
+| `--dav-pass SANDI` / `-DavPassword` | Tulis sandi WebDAV ke berkas `.h4ck-dav-pass` di luar web root. |
 | `--allow-ip IP` / `-AllowIp` | Batasi akses `.htaccess` ke IP atau subnet tersebut (bisa berulang). |
 | `--console-name` / `--dav-name` | Nama berkas yang dipasang (default `terminal.php` dan `dav.php`). |
 | `--dry-run` | Tampilkan rencana tanpa mengubah apa pun. |
@@ -53,7 +54,20 @@ Opsi penting:
 berkas tidak terbuka bersamaan.
 
 > **Wajib ganti sandi bawaan sebelum dipakai.** Halaman terminal menampilkan pita
-> peringatan merah selama sandi masih bawaan.
+> peringatan merah selama sandi masih bawaan. WebDAV lebih ketat: selama sandinya
+> masih bawaan, `dav.php` menolak semua permintaan dengan `500` supaya share tidak
+> terbuka untuk siapa pun yang tahu sandi bawaan repo.
+
+## Folder share
+
+Installer mencatat folder share di dua tempat supaya `dav.php` pasti memakai folder yang
+sama:
+
+- berkas `.h4ck-dav-root` satu level di luar web root
+- `SetEnv H4CK_DAV_ROOT "<path>"` di blok `.htaccess`
+
+Folder share wajib berada **di luar** web root. Kalau tidak, isinya bisa diakses lewat
+HTTP tanpa sandi. Installer menolak `--share` yang menunjuk ke dalam web root.
 
 ## Batasan yang perlu diketahui
 
@@ -62,11 +76,20 @@ berkas tidak terbuka bersamaan.
    atau folder bersama Windows.
 2. **Shared hosting bisa lambat** untuk berkas besar, dan batas `upload_max_filesize`
    PHP tetap berlaku untuk `PUT`.
-3. **Perl_basic auth** tanpa HTTPS berarti sandi terkirim terbuka. Pakai HTTPS kalau
+3. **Basic auth** tanpa HTTPS berarti sandi terkirim terbuka. Pakai HTTPS kalau
    hosting mendukungnya.
 4. **Scanner internet** mencari `terminal.php`. Pakai `--console-name` untuk mengganti
    nama berkasnya; tautan logout menyesuaikan otomatis.
 5. Tool ini memberi akses shell ke hosting. Hapus berkasnya dari hosting setelah selesai.
+
+## Catatan versi
+
+Sumber unduhan bawaan memakai branch `main`. Folder `web/` belum ada di `main` sebelum proses merge, jadi sementara
+pakai sumber `dev`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/CreatorB/h4ck/dev/web/install.sh | bash -- --dir ~/public_html
+```
 
 ## Verifikasi
 
