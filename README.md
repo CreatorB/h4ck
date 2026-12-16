@@ -62,7 +62,8 @@ creatorbe-workspace/            <- workspace lokal (nama disamarkan, isi tetap t
 | SSH | [`ssh/`](ssh/) | Windows · Linux/macOS |
 | VNC | [`vnc/`](vnc/) | Windows · Linux |
 | Perbaikan SMB | [`fix/`](fix/) | Windows · Linux |
-| Web terminal + share WebDAV | [`web/`](web/) | Hosting cPanel/Linux · Windows |
+| Web terminal | [`web/terminal/`](web/terminal/) | Hosting cPanel/Linux · Windows |
+| Folder sharing WebDAV | [`web/dav/`](web/dav/) | Hosting cPanel/Linux · Windows |
 
 ### Tool SSH
 
@@ -131,25 +132,44 @@ Membersihkan cache DNS. Akses tanpa kredensial juga butuh sisi server siap: jala
 `smb.ps1 -ServerMode -ShareName 'Server File'` di PC yang holds folder.
 Detail ada di [`fix/README.md`](fix/README.md).
 
-### Tool Web Terminal + Share WebDAV
+### Tool Web Terminal
 
-Untuk shared hosting yang memblokir SSH: shell web untuk administration, plus folder
-sharing WebDAV sehingga file bisa dibuka dan diedit dari Excel/WPS/LibreOffice seperti
-folder berbagi Windows.
+Shell web untuk shared hosting yang memblokir SSH: Composer, Git, Artisan, perintah biasa.
 
-Hosting tanpa shell (cPanel File Manager atau FTP): unggah satu berkas `web/setup.php`
-ke `public_html`, lalu buka `https://domain-kamu/setup.php?k=kunci-kamu`.
+Hosting tanpa shell (cPanel File Manager atau FTP): unggah satu berkas
+[`web/terminal/setup.php`](web/terminal/setup.php) ke `public_html`, lalu buka
+`https://domain-kamu/setup.php?k=kunci-kamu`.
 
 Di shell hosting (cPanel Terminal):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/CreatorB/h4ck/main/web/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/CreatorB/h4ck/main/web/terminal/install.sh | bash
 ```
 
 Di PC sendiri (Windows), lalu unggah isi foldernya ke `public_html`:
 
 ```powershell
-irm https://raw.githubusercontent.com/CreatorB/h4ck/main/web/install.ps1 | iex
+irm https://raw.githubusercontent.com/CreatorB/h4ck/main/web/terminal/install.ps1 | iex
+```
+
+### Tool Folder Sharing WebDAV
+
+Folder yang bisa dibuka dan diedit dari Excel/WPS/LibreOffice seperti folder berbagi
+Windows, tanpa batas jumlah pengguna seperti SMB.
+
+Hosting tanpa shell: unggah [`web/dav/setup.php`](web/dav/setup.php) ke `public_html`,
+lalu buka `https://domain-kamu/setup.php?k=kunci-kamu`.
+
+Di shell hosting (cPanel Terminal):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/CreatorB/h4ck/main/web/dav/install.sh | bash
+```
+
+Di PC sendiri (Windows), lalu unggah isi foldernya ke `public_html`:
+
+```powershell
+irm https://raw.githubusercontent.com/CreatorB/h4ck/main/web/dav/install.ps1 | iex
 ```
 
 Ganti sandi sebelum dipakai, dan hapus berkasnya dari hosting setelah selesai.

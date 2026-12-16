@@ -8,28 +8,30 @@ murah). Dipakai untuk Composer, Git, Artisan, dan perintah biasa.
 Di shell hosting (cPanel Terminal):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/CreatorB/h4ck/main/web/install.sh | bash -- --dir ~/public_html --allow-ip 203.0.113.7
+curl -fsSL https://raw.githubusercontent.com/CreatorB/h4ck/main/web/terminal/install.sh | bash -- --allow-ip 203.0.113.7
 ```
 
-Tanpa cPanel Terminal: pakai `web/install.ps1` di PC sendiri, lalu unggah isi foldernya
-ke `public_html` lewat File Manager atau FTP.
+Dari PC Windows:
+
+```powershell
+irm https://raw.githubusercontent.com/CreatorB/h4ck/main/web/terminal/install.ps1 | iex
+```
 
 ## 1b. Hosting tanpa terminal (cPanel File Manager atau FTP)
 
 Kalau hosting tidak memberi shell sama sekali, unggah **satu berkas**:
 
-1. Unduh `web/setup.php` dari repo ini (atau dari URL raw `main`).
+1. Unduh `web/terminal/setup.php` dari repo ini (atau dari URL raw `main`).
 2. Unggah ke `public_html`.
 3. Buka `https://domain-kamu/setup.php?k=kunci-kamu`.
 
-Formulirnya menanyakan sandi terminal, sandi WebDAV, folder share, dan batas IP
-opsional. Setelah tombol PASANG ditekan, `terminal.php` dan `dav.php` terunduh ke
-`public_html`, folder share dibuat di luar `public_html`, `.htaccess` ditulis lengkap
-dengan `SetEnv` untuk kedua sandi, berkas sandi ditulis di luar `public_html`, lalu
-`setup.php` menghapus dirinya sendiri.
+Formulirnya menanyakan sandi terminal dan batas IP opsional. Setelah tombol PASANG
+ditekan, `terminal.php` terunduh ke `public_html`, `.htaccess` ditulis lengkap dengan
+`SetEnv` untuk sandi, berkas sandi ditulis di luar `public_html`, lalu `setup.php`
+menghapus dirinya sendiri.
 
-Kunci `?k=` mencegah orang lain yang kebetulan membuka alamat tersebut memasang
-tool dengan sandi pilihan mereka. Ganti kunci dengan apa pun yang kamu mau.
+Kunci `?k=` mencegah orang lain yang kebetulan membuka alamat tersebut memasang tool
+dengan sandi pilihan mereka. Ganti kunci dengan apa pun yang kamu mau.
 
 Kalau hosting punya FTP tapi tidak File Manager, unggah `setup.php` lewat FTP saja.
 

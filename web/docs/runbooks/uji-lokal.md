@@ -16,10 +16,12 @@ cPanel. Server bawaan PHP sudah cukup untuk keduanya.
 PowerShell, dari folder repo `apps/h4ck`:
 
 ```powershell
+New-Item -ItemType Directory -Path C:\temp\webtest -Force | Out-Null
+Copy-Item web\terminal\terminal.php, web\dav\dav.php C:\temp\webtest -Force
 $env:H4CK_WEB_PASS='sandi-terminal'
 $env:H4CK_DAV_PASS='sandi-dav'
 $env:H4CK_DAV_ROOT='D:\Folder Share'
-php -S 127.0.0.1:8899 -t web/
+php -S 127.0.0.1:8899 -t C:\temp\webtest
 ```
 
 Buka `http://127.0.0.1:8899/terminal.php` lalu masuk dengan `sandi-terminal`.

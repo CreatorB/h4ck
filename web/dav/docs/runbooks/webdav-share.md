@@ -7,7 +7,7 @@ LibreOffice) seperti memakai folder berbagi Windows.
 
 | Kebutuhan | Keterangan |
 |---|---|
-| `web/dav.php` terpasang | Lihat `web/README.md`. |
+| `web/dav/dav.php` terpasang | Lihat `web/README.md`. |
 | Folder share | Default satu level di luar web root, contoh `/home/akun/share`. |
 | Service `WebClient` Windows | Dipakai untuk memetakan URL WebDAV ke drive. |
 | HTTPS | Sangat disarankan; tanpa itu sandi terkirim terbuka. |

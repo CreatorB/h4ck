@@ -1,48 +1,71 @@
 # h4ck — web terminal & folder sharing (WebDAV)
 
-Tool untuk **shared hosting tanpa SSH**: shell web untuk administration, plus folder
-sharing berbasis WebDAV sehingga file bisa dibuka dan diedit langsung dari
-Excel/WPS/LibreOffice di PC pengguna, seperti memakai folder berbagi Windows.
+Dua tool terpisah untuk **shared hosting tanpa SSH**:
+
+1. **Web terminal** (`terminal/`) — shell web untuk administration: Composer, Git,
+   Artisan, perintah biasa.
+2. **Folder sharing WebDAV** (`dav/`) — folder yang bisa dibuka dan diedit langsung dari
+   Excel/WPS/LibreOffice di PC pengguna, seperti memakai folder berbagi Windows.
+
+Keduanya punya installer sendiri karena fungsinya berbeda.
 
 ## Isi
 
 | Path | Isi |
 |---|---|
-| `terminal.php` | Shell web (PHP + JavaScript): login, `cd` persisten, history, helper Composer/Git/Artisan. |
-| `dav.php` | Server WebDAV tanpa dependency: PROPFIND, GET, HEAD, PUT, DELETE, MKCOL, COPY, MOVE, LOCK, UNLOCK. |
-| `install.sh` | Pemasangan di shell hosting (cPanel Terminal/SSH Linux). |
-| `install.ps1` | Penyiapan berkas untuk diunggah lewat cPanel File Manager atau FTP. |
-| `setup.php` | Pemasangan satu berkas untuk hosting tanpa shell: unggah, buka di browser, selesai. |
-| `docs/runbooks/web-terminal.md` | Runbook web terminal: pasang, pakai, ganti sandi, hapus. |
-| `docs/runbooks/web-share.md` | Runbook WebDAV: petakan ke drive Windows, buka di Excel/WPS/LibreOffice, batasannya. |
+| `terminal/terminal.php` | Shell web (PHP + JavaScript): login, `cd` persisten, history, helper Composer/Git/Artisan. |
+| `terminal/install.sh` | Pemasangan di shell hosting (cPanel Terminal/SSH). |
+| `terminal/install.ps1` | Penyiapan berkas dari PC Windows, lalu diunggah lewat File Manager atau FTP. |
+| `terminal/setup.php` | Pemasangan satu berkas untuk hosting tanpa shell: unggah, buka di browser, selesai. |
+| `terminal/docs/runbooks/web-terminal.md` | Runbook web terminal: pasang, pakai, ganti sandi, hapus. |
+| `dav/dav.php` | Server WebDAV tanpa dependency: PROPFIND, GET, HEAD, PUT, DELETE, MKCOL, COPY, MOVE, LOCK, UNLOCK. |
+| `dav/install.sh` | Pemasangan di shell hosting, sekalian membuat folder share. |
+| `dav/install.ps1` | Penyiapan berkas dari PC Windows. |
+| `dav/setup.php` | Pemasangan satu berkas untuk hosting tanpa shell. |
+| `dav/docs/runbooks/webdav-share.md` | Runbook WebDAV: petakan ke drive Windows, buka di Excel/WPS/LibreOffice, batasannya. |
 | `docs/runbooks/uji-lokal.md` | Runbook uji lokal: jalankan server PHP bawaan, petakan drive WebDAV di PC sendiri. |
 
 ## Pemasangan
 
-**Hosting tanpa shell (cPanel File Manager atau FTP)** — unggah satu berkas:
+### Web terminal
 
-1. Unduh `web/setup.php` dari repo ini.
+**Tanpa shell (cPanel File Manager atau FTP)** — unggah satu berkas:
+
+1. Unduh `web/terminal/setup.php`.
 2. Unggah ke `public_html`.
-3. Buka `https://domain-kamu/setup.php?k=kunci-kamu` dan isi formulirnya.
+3. Buka `https://domain-kamu/setup.php?k=kunci-kamu`, isi sandi, tekan PASANG.
 
-Formulir itu mengunduh `terminal.php` dan `dav.php`, membuat folder share di luar
-`public_html`, menulis aturan `.htaccess` beserta kedua sandi, lalu menghapus
-`setup.php` dirinya sendiri.
-
-**Hosting dengan shell (cPanel Terminal):**
+**Dengan shell (cPanel Terminal):**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/CreatorB/h4ck/main/web/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/CreatorB/h4ck/main/web/terminal/install.sh | bash
 ```
 
-**Di PC sendiri (Windows), lalu unggah isi foldernya ke `public_html`:**
+**Dari PC Windows:**
 
 ```powershell
-irm https://raw.githubusercontent.com/CreatorB/h4ck/main/web/install.ps1 | iex
+irm https://raw.githubusercontent.com/CreatorB/h4ck/main/web/terminal/install.ps1 | iex
 ```
 
-Ketiganya schlup otomatis ke folder `public_html` kalau ada, dan bisa diberi argumen
-sesuai kebutuhan.
+### Folder sharing WebDAV
+
+**Tanpa shell** — unggah `web/dav/setup.php` ke `public_html`, lalu buka
+`https://domain-kamu/setup.php?k=kunci-kamu`.
+
+**Dengan shell:**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/CreatorB/h4ck/main/web/dav/install.sh | bash
+```
+
+**Dari PC Windows:**
+
+```powershell
+irm https://raw.githubusercontent.com/CreatorB/h4ck/main/web/dav/install.ps1 | iex
+```
+
+Installer mencari folder `public_html` sendiri, dan bisa diberi argumen sesuai
+kebutuhan.
 
 Opsi penting:
 
@@ -58,13 +81,13 @@ Opsi penting:
 
 ## Sandi
 
-`terminal.php` membaca sandi dari urutan ini:
+`web/terminal/terminal.php` membaca sandi dari urutan ini:
 
 1. environment `H4CK_WEB_PASS` (bisa lewat `SetEnv H4CK_WEB_PASS "..."` di `.htaccess`)
 2. berkas `.h4ck-web-pass` satu level di luar web root
 3. nilai bawaan di dalam `terminal.php` (`GANTI-SANDI-INI`)
 
-`dav.php` memakai sandi sendiri: environment `H4CK_DAV_PASS`, lalu berkas
+`web/dav/dav.php` memakai sandi sendiri: environment `H4CK_DAV_PASS`, lalu berkas
 `.h4ck-dav-pass`, lalu nilai bawaan. Dua sandi dipakai supaya akses shell dan akses
 berkas tidak terbuka bersamaan.
 
@@ -103,15 +126,16 @@ Sumber unduhan bawaan memakai branch `main`. Folder `web/` belum ada di `main` s
 pakai sumber `dev`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/CreatorB/h4ck/dev/web/install.sh | bash -- --dir ~/public_html
+curl -fsSL https://raw.githubusercontent.com/CreatorB/h4ck/dev/web/terminal/install.sh | bash
 ```
 
 ## Verifikasi
 
 ```bash
-php -l terminal.php
-php -l dav.php
-bash install.sh --dry-run --dir /tmp/webroot
+php -l terminal/terminal.php
+php -l dav/dav.php
+bash terminal/install.sh --dry-run --dir /tmp/webroot
+bash dav/install.sh --dry-run --dir /tmp/webroot --share /tmp/share
 ```
 
 Uji lengkap di PC sendiri (tanpa hosting): `web/docs/runbooks/uji-lokal.md`.
