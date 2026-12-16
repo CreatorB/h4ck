@@ -53,6 +53,19 @@ case "$WEB_DIR" in
   */*) ;;
   *) WEB_DIR="$PWD/$WEB_DIR" ;;
 esac
+if [ -z "${WEB_DIR_SET:-}" ]; then
+  case "$(basename "$WEB_DIR")" in
+    public_html|www|htdocs|web) ;;
+    *)
+      for candidate in "$WEB_DIR/public_html" "$WEB_DIR/www" "$WEB_DIR/htdocs" "$(dirname "$WEB_DIR")/public_html" "$(dirname "$WEB_DIR")/www"; do
+        if [ -d "$candidate" ]; then
+          WEB_DIR="$candidate"
+          break
+        fi
+      done
+      ;;
+  esac
+fi
 WEB_DIR="${WEB_DIR%/}"
 [ -n "$SHARE_DIR" ] || SHARE_DIR="$(dirname "$WEB_DIR")/share"
 SHARE_DIR="${SHARE_DIR%/}"
@@ -201,3 +214,8 @@ say "PERINGATAN:"
 say "  1. Ganti sandi terminal dan sandi WebDAV sebelum dipakai"
 say "  2. Scanner internet mencari terminal.php; ganti nama berkasnya kalau perlu"
 say "  3. Hapus berkas ini dari hosting setelah selesai, atau batasi IP"
+say ""
+say "Hosting tanpa shell (cPanel File Manager atau FTP):"
+say "  unggah satu berkas setup.php ke public_html, lalu buka:"
+say "  https://domain-kamu/setup.php?k=kunci-kamu"
+say "  Formulirnya memasang terminal, WebDAV, sandi, dan aturan .htaccess"

@@ -33,6 +33,7 @@ Status, task, laporan, dan rahasia aplikasi ini dicatat di `../../work/`, bukan 
 | `web/dav.php` | Server WebDAV tanpa dependency: PROPFIND/GET/HEAD/PUT/DELETE/MKCOL/COPY/MOVE/LOCK/UNLOCK. |
 | `web/install.sh` | Pemasangan di shell hosting Linux (cPanel Terminal), dengan `--dry-run`. |
 | `web/install.ps1` | Penyiapan berkas untuk unggah lewat cPanel File Manager atau FTP. |
+| `web/setup.php` | Pemasangan satu berkas untuk hosting tanpa shell: unggah, buka di browser, selesai. |
 | `web/docs/runbooks/web-terminal.md` | Runbook web terminal: pasang, pakai, ganti sandi, hapus. |
 | `web/docs/runbooks/web-share.md` | Runbook WebDAV: petakan ke drive Windows, buka di Office, batasannya. |
 | `web/docs/runbooks/uji-lokal.md` | Runbook uji lokal: server PHP bawaan + drive WebDAV di PC sendiri. |

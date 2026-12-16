@@ -16,7 +16,15 @@ if (-not $BaseUrl) { $BaseUrl = if ($env:H4CK_BASE_URL) { $env:H4CK_BASE_URL } e
 function Write-Step($message) { Write-Host "==> $message" }
 function Die($message) { Write-Host "ERROR: $message"; exit 1 }
 
-if (-not $Dir) { $Dir = (Get-Location).Path }
+if (-not $Dir) {
+  $Dir = (Get-Location).Path
+  $leaf = Split-Path -Leaf $Dir
+  if ($leaf -notin @('public_html', 'www', 'htdocs', 'web')) {
+    foreach ($candidate in @((Join-Path $Dir 'public_html'), (Join-Path $Dir 'www'), (Join-Path (Split-Path -Parent $Dir) 'public_html'))) {
+      if (Test-Path -LiteralPath $candidate) { $Dir = $candidate; break }
+    }
+  }
+}
 $webRoot = $Dir.TrimEnd('\', '/')
 if (-not $Share) { $Share = (Split-Path -Parent $webRoot) + '\share' }
 $shareRoot = $Share.TrimEnd('\', '/')
@@ -133,6 +141,11 @@ try {
   Write-Host '  1. Ganti sandi terminal dan sandi WebDAV sebelum dipakai'
   Write-Host '  2. Scanner internet mencari terminal.php; ganti nama berkasnya kalau perlu'
   Write-Host '  3. Hapus berkas ini dari hosting setelah selesai, atau batasi IP'
+  Write-Host ''
+  Write-Host 'Hosting tanpa shell (cPanel File Manager atau FTP):'
+  Write-Host '  unggah satu berkas setup.php ke public_html, lalu buka:'
+  Write-Host '  https://domain-kamu/setup.php?k=kunci-kamu'
+  Write-Host '  Formulirnya memasang terminal, WebDAV, sandi, dan aturan .htaccess'
 } catch {
   Remove-Installed
   Write-Host "ERROR: $($_.Exception.Message)"

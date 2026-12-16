@@ -16,30 +16,22 @@ ke `public_html` lewat File Manager atau FTP.
 
 ## 1b. Hosting tanpa terminal (cPanel File Manager atau FTP)
 
-Kalau hosting tidak memberi shell sama sekali, siapkan berkasnya dari PC sendiri lalu
-unggah lewat File Manager:
+Kalau hosting tidak memberi shell sama sekali, unggah **satu berkas**:
 
-```powershell
-powershell -ExecutionPolicy Bypass -File web/install.ps1 -Dir C:\temp\webroot `
-  -Share /home/akun-kamu/share -Password 'sandi-terminal' -DavPassword 'sandi-dav'
-```
+1. Unduh `web/setup.php` dari repo ini (atau dari URL raw `main`).
+2. Unggah ke `public_html`.
+3. Buka `https://domain-kamu/setup.php?k=kunci-kamu`.
 
-Di hosting:
+Formulirnya menanyakan sandi terminal, sandi WebDAV, folder share, dan batas IP
+opsional. Setelah tombol PASANG ditekan, `terminal.php` dan `dav.php` terunduh ke
+`public_html`, folder share dibuat di luar `public_html`, `.htaccess` ditulis lengkap
+dengan `SetEnv` untuk kedua sandi, berkas sandi ditulis di luar `public_html`, lalu
+`setup.php` menghapus dirinya sendiri.
 
-1. Buat folder share di luar `public_html` lewat File Manager (contoh `~/share`).
-2. Unggah tiga berkas dari `C:\temp\webroot` ke `public_html`: `terminal.php`,
-   `dav.php`, dan `.htaccess`.
-3. Buka `https://domain-kamu/terminal.php` dan masuk dengan sandi yang dipakai di
-   langkah 1.
+Kunci `?k=` mencegah orang lain yang kebetulan membuka alamat tersebut memasang
+tool dengan sandi pilihan mereka. Ganti kunci dengan apa pun yang kamu mau.
 
-Isi `.htaccess` hasil installer sudah berisi `SetEnv` untuk kedua sandi dan untuk
-folder share, jadi tidak perlu mengedit berkas PHP. Apache tidak melayani berkas
-`.htaccess` lewat HTTP, tapi isinya tetap tersimpan di dalam `public_html`; kalau
-paling aman, pindahkan sandinya ke berkas `.h4ck-web-pass` dan `.h4ck-dav-pass` di luar
-`public_html` lalu hapus dua baris `SetEnv` itu.
-
-Kalau hosting tidak punya File Manager tetapi punya FTP, unggah tiga berkas yang sama
-lewat FTP.
+Kalau hosting punya FTP tapi tidak File Manager, unggah `setup.php` lewat FTP saja.
 
 ## 2. Ganti sandi
 

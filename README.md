@@ -137,16 +137,19 @@ Untuk shared hosting yang memblokir SSH: shell web untuk administration, plus fo
 sharing WebDAV sehingga file bisa dibuka dan diedit dari Excel/WPS/LibreOffice seperti
 folder berbagi Windows.
 
+Hosting tanpa shell (cPanel File Manager atau FTP): unggah satu berkas `web/setup.php`
+ke `public_html`, lalu buka `https://domain-kamu/setup.php?k=kunci-kamu`.
+
 Di shell hosting (cPanel Terminal):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/CreatorB/h4ck/main/web/install.sh | bash -- --dir ~/public_html
+curl -fsSL https://raw.githubusercontent.com/CreatorB/h4ck/main/web/install.sh | bash
 ```
 
 Di PC sendiri (Windows), lalu unggah isi foldernya ke `public_html`:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File web/install.ps1 -Dir C:\temp\webroot
+irm https://raw.githubusercontent.com/CreatorB/h4ck/main/web/install.ps1 | iex
 ```
 
 Ganti sandi sebelum dipakai, dan hapus berkasnya dari hosting setelah selesai.

@@ -12,23 +12,37 @@ Excel/WPS/LibreOffice di PC pengguna, seperti memakai folder berbagi Windows.
 | `dav.php` | Server WebDAV tanpa dependency: PROPFIND, GET, HEAD, PUT, DELETE, MKCOL, COPY, MOVE, LOCK, UNLOCK. |
 | `install.sh` | Pemasangan di shell hosting (cPanel Terminal/SSH Linux). |
 | `install.ps1` | Penyiapan berkas untuk diunggah lewat cPanel File Manager atau FTP. |
+| `setup.php` | Pemasangan satu berkas untuk hosting tanpa shell: unggah, buka di browser, selesai. |
 | `docs/runbooks/web-terminal.md` | Runbook web terminal: pasang, pakai, ganti sandi, hapus. |
 | `docs/runbooks/web-share.md` | Runbook WebDAV: petakan ke drive Windows, buka di Excel/WPS/LibreOffice, batasannya. |
 | `docs/runbooks/uji-lokal.md` | Runbook uji lokal: jalankan server PHP bawaan, petakan drive WebDAV di PC sendiri. |
 
 ## Pemasangan
 
-Di shell hosting (punya cPanel Terminal):
+**Hosting tanpa shell (cPanel File Manager atau FTP)** — unggah satu berkas:
+
+1. Unduh `web/setup.php` dari repo ini.
+2. Unggah ke `public_html`.
+3. Buka `https://domain-kamu/setup.php?k=kunci-kamu` dan isi formulirnya.
+
+Formulir itu mengunduh `terminal.php` dan `dav.php`, membuat folder share di luar
+`public_html`, menulis aturan `.htaccess` beserta kedua sandi, lalu menghapus
+`setup.php` dirinya sendiri.
+
+**Hosting dengan shell (cPanel Terminal):**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/CreatorB/h4ck/main/web/install.sh | bash -- --dir ~/public_html
+curl -fsSL https://raw.githubusercontent.com/CreatorB/h4ck/main/web/install.sh | bash
 ```
 
-Di PC sendiri (Windows), lalu unggah isi foldernya ke `public_html`:
+**Di PC sendiri (Windows), lalu unggah isi foldernya ke `public_html`:**
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File web/install.ps1 -Dir C:\temp\webroot
+irm https://raw.githubusercontent.com/CreatorB/h4ck/main/web/install.ps1 | iex
 ```
+
+Ketiganya schlup otomatis ke folder `public_html` kalau ada, dan bisa diberi argumen
+sesuai kebutuhan.
 
 Opsi penting:
 
