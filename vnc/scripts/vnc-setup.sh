@@ -38,6 +38,14 @@ step() { printf '==> %s\n' "$*"; }
 warn() { printf 'PERINGATAN: %s\n' "$*" >&2; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
+TMP_CLEAN=""
+cleanup() {
+  if [ -n "$TMP_CLEAN" ]; then
+    rm -f "$TMP_CLEAN"
+  fi
+}
+trap cleanup EXIT
+
 parse_args() {
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -257,17 +265,15 @@ setup_linux() {
 
 setup_windows_from_bash() {
   step "Menjalankan pemasangan Windows lewat PowerShell"
-  local tmp
-  tmp="$(mktemp "${TMPDIR:-/tmp}/h4ck-vnc.XXXXXX.ps1")"
-  trap 'rm -f "$tmp"' EXIT
+  TMP_CLEAN="$(mktemp "${TMPDIR:-/tmp}/h4ck-vnc.XXXXXX.ps1")"
   if command -v curl >/dev/null 2>&1; then
-    curl -fsSL "$BASE_URL/scripts/vnc-setup.ps1" -o "$tmp"
+    curl -fsSL "$BASE_URL/scripts/vnc-setup.ps1" -o "$TMP_CLEAN"
   elif command -v wget >/dev/null 2>&1; then
-    wget -qO "$tmp" "$BASE_URL/scripts/vnc-setup.ps1"
+    wget -qO "$TMP_CLEAN" "$BASE_URL/scripts/vnc-setup.ps1"
   else
     die "curl atau wget tidak tersedia"
   fi
-  local args=(-NoProfile -ExecutionPolicy Bypass -File "$(win_path "$tmp")" -Version "$VERSION")
+  local args=(-NoProfile -ExecutionPolicy Bypass -File "$(win_path "$TMP_CLEAN")" -Version "$VERSION")
   local pass_file=""
   if [ -n "$PASSWORD" ]; then
     pass_file="$(mktemp "${TMPDIR:-/tmp}/h4ck-pass.XXXXXX.txt")"

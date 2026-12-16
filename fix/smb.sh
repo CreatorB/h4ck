@@ -22,6 +22,14 @@ say() { printf '%s\n' "$*"; }
 step() { printf '==> %s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
+TMP_CLEAN=""
+cleanup() {
+  if [ -n "$TMP_CLEAN" ]; then
+    rm -f "$TMP_CLEAN"
+  fi
+}
+trap cleanup EXIT
+
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) DRY_RUN=1; shift ;;
@@ -42,21 +50,27 @@ detect_os() {
   esac
 }
 
+win_path() {
+  if command -v cygpath >/dev/null 2>&1; then
+    cygpath -w "$1"
+  else
+    printf '%s' "$1"
+  fi
+}
+
 run_windows() {
   step "Mengunduh skrip perbaikan SMB dari $BASE_URL"
-  local tmp
-  tmp="$(mktemp "${TMPDIR:-/tmp}/h4ck-smb.XXXXXX.ps1")"
-  trap 'rm -f "$tmp"' EXIT
+  TMP_CLEAN="$(mktemp "${TMPDIR:-/tmp}/h4ck-smb.XXXXXX.ps1")"
   if command -v curl >/dev/null 2>&1; then
-    curl -fsSL "$BASE_URL/smb.ps1" -o "$tmp"
+    curl -fsSL "$BASE_URL/smb.ps1" -o "$TMP_CLEAN"
   elif command -v wget >/dev/null 2>&1; then
-    wget -qO "$tmp" "$BASE_URL/smb.ps1"
+    wget -qO "$TMP_CLEAN" "$BASE_URL/smb.ps1"
   else
     die "curl atau wget tidak tersedia"
   fi
 
   step "Menjalankan perbaikan SMB"
-  local args=(-NoProfile -ExecutionPolicy Bypass -File "$tmp")
+  local args=(-NoProfile -ExecutionPolicy Bypass -File "$(win_path "$TMP_CLEAN")")
   [ "$DRY_RUN" = 1 ] && args+=(-DryRun)
   if [ "${#PASSTHROUGH[@]}" -gt 0 ]; then
     args+=("${PASSTHROUGH[@]}")
