@@ -58,22 +58,38 @@ if (-not (Test-Admin) -and -not $DryRun) {
   $env:H4CK_SMB_BRANCH = $Branch
   $env:H4CK_SMB_DRY_RUN = if ($DryRun) { '1' } else { '' }
   $env:H4CK_SMB_SKIP_NETWORK_RESET = if ($SkipNetworkReset) { '1' } else { '' }
-  $url = "$rawBase/$Branch/fix/smb.ps1"
-  try {
-    if ($PSCommandPath) {
-      $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f $PSCommandPath), '-Elevated')
-      $argList += @('-Branch', ('"{0}"' -f $Branch))
-      if ($SkipNetworkReset) { $argList += '-SkipNetworkReset' }
-      $proc = Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $argList -Wait -PassThru
-    } else {
-      $inner = "irm $url | iex"
-      $argument = '-NoProfile -ExecutionPolicy Bypass -Command "' + $inner + '"'
-      $proc = Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $argument -Wait -PassThru
+  $scriptPath = $PSCommandPath
+  $tempCopy = $false
+  if (-not $scriptPath) {
+    $scriptPath = Join-Path $env:TEMP 'h4ck-smb.ps1'
+    $tempCopy = $true
+    $urls = @("$rawBase/$Branch/fix/smb.ps1", "$rawBase/dev/fix/smb.ps1")
+    $taken = $false
+    foreach ($u in $urls) {
+      try {
+        Invoke-WebRequest -Uri $u -OutFile $scriptPath -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop
+        Write-Host "Salinan skrip untuk elevate diambil dari $u"
+        $taken = $true
+        break
+      } catch {
+      }
     }
+    if (-not $taken) {
+      Write-Host "GAGAL mengunduh salinan skrip untuk elevate dari branch '$Branch' dan dev."
+      exit 1
+    }
+  }
+  try {
+    $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"{0}"' -f $scriptPath), '-Elevated')
+    $argList += @('-Branch', ('"{0}"' -f $Branch))
+    if ($SkipNetworkReset) { $argList += '-SkipNetworkReset' }
+    $proc = Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $argList -Wait -PassThru
     exit $proc.ExitCode
   } catch {
     Write-Host "Elevation dibatalkan atau gagal: $($_.Exception.Message)"
     exit 1
+  } finally {
+    if ($tempCopy) { Remove-Item -LiteralPath $scriptPath -Force -ErrorAction SilentlyContinue }
   }
 }
 

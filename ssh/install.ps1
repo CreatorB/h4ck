@@ -99,7 +99,9 @@ function Get-SetupScriptPath {
   $old = $ProgressPreference
   $ProgressPreference = 'SilentlyContinue'
   try {
-    Invoke-WebRequest -Uri $Url -OutFile $path -UseBasicParsing -TimeoutSec 120
+    Invoke-WebRequest -Uri $Url -OutFile $path -UseBasicParsing -TimeoutSec 120 -ErrorAction Stop
+  } catch {
+    return ''
   } finally {
     $ProgressPreference = $old
   }
@@ -109,6 +111,12 @@ function Get-SetupScriptPath {
 function Invoke-SetupDirect {
   param([string]$Url)
   $path = Get-SetupScriptPath -Url $Url
+  if (-not $path) {
+    $fallback = 'https://raw.githubusercontent.com/CreatorB/h4ck/dev/ssh/scripts/ssh-setup.ps1'
+    Write-Host "Skrip tidak ada di branch ini; mencoba branch dev."
+    $path = Get-SetupScriptPath -Url $fallback
+  }
+  if (-not $path) { throw "GAGAL mengunduh skrip pemasangan dari $Url" }
   $passFile = ''
   if ($script:Secret) {
     $passFile = Join-Path $env:TEMP ("h4ck-pass-{0}.txt" -f ([guid]::NewGuid().ToString('N')))

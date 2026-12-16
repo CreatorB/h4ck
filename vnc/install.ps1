@@ -35,18 +35,28 @@ $setupPath = Join-Path $workDir 'vnc-setup.ps1'
 $summaryPath = Join-Path $workDir 'summary.txt'
 
 Write-Step "Mengunduh skrip pemasangan dari $base"
-try {
+function Get-RemoteFile([string]$url, [string]$out) {
   $old = $ProgressPreference
   $ProgressPreference = 'SilentlyContinue'
   try {
-    Invoke-WebRequest -Uri "$base/scripts/vnc-setup.ps1" -OutFile $setupPath -UseBasicParsing -TimeoutSec 120
+    Invoke-WebRequest -Uri $url -OutFile $out -UseBasicParsing -TimeoutSec 120 -ErrorAction Stop
+    return $true
+  } catch {
+    return $false
   } finally {
     $ProgressPreference = $old
   }
-} catch {
-  Write-Host "GAGAL mengunduh skrip: $($_.Exception.Message)"
-  Write-Host "Cek dulu apakah branch '$Branch' sudah berisi folder vnc/ di repo."
-  exit 1
+}
+
+if (-not (Get-RemoteFile "$base/scripts/vnc-setup.ps1" $setupPath)) {
+  $fallback = 'https://raw.githubusercontent.com/CreatorB/h4ck/dev/vnc'
+  Write-Host "Skrip tidak ada di branch '$Branch'; mencoba branch dev."
+  if (-not (Get-RemoteFile "$fallback/scripts/vnc-setup.ps1" $setupPath)) {
+    Write-Host "GAGAL mengunduh skrip dari $base dan $fallback."
+    Write-Host "Cek apakah folder vnc/ sudah ada di branch yang dipakai, atau set H4CK_VNC_BRANCH."
+    exit 1
+  }
+  $base = $fallback
 }
 
 Remove-Item -LiteralPath $summaryPath -Force -ErrorAction SilentlyContinue
