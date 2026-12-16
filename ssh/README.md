@@ -70,7 +70,27 @@ Administrator), pemasangan jalan penuh tanpa UAC. Kalau tidak, installer membuat
 task sebagai SYSTEM, lalu membaca log hasilnya; scheduled task yang tidak jalan akan
 berhenti maksimal 5 menit dengan pesan jelas, bukan menggantung.
 
-## Catatan klien Windows
+## Perbaiki autostart setelah update Windows
+
+Windows Capability `OpenSSH.Server` memasang service `sshd` dengan startup `Manual`. Kalau
+pemasangan berhenti sebelum langkah terakhir (mis. kebijakan sandi menolak), autostart
+tidak pernah terdaftar: setelah reboot atau update Windows, SSH tidak hidup lagi.
+
+Perbaiki langsung di PC target (PowerShell sebagai Administrator):
+
+```powershell
+Set-Service sshd -StartupType Automatic
+Start-Service sshd
+```
+
+Periksa hasilnya:
+
+```powershell
+Get-CimInstance Win32_Service -Filter "Name='sshd'" | Select-Object State, StartMode
+```
+
+Installer versi baru mendaftarkan autostart **tepat setelah** OpenSSH Server terpasang,
+sehingga tetap berlaku walau langkah berikutnya gagal.
 
 Sandy login dari **PowerShell bawaan Windows** (`C:/Windows/System32/OpenSSH/ssh.exe`)
 atau **MSYS2** (`C:/msys64/usr/bin/ssh.exe`). Git Bash bawaan

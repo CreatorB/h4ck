@@ -280,6 +280,20 @@ try {
     }
   }
 
+  Write-Step "Mendaftarkan autostart layanan sshd"
+  if ($DryRun) {
+    Write-Host "[dry-run] Set-Service sshd -StartupType Automatic; Start-Service sshd"
+  } else {
+    try {
+      Set-Service -Name sshd -StartupType Automatic -ErrorAction Stop
+      $svcNow = Get-Service -Name sshd -ErrorAction Stop
+      if ($svcNow.Status -ne 'Running') { Start-Service -Name sshd -ErrorAction Stop }
+      Write-Host "Startup sshd: Automatic (hidup lagi sendiri setelah reboot)."
+    } catch {
+      Write-Warning "Gagal mendaftarkan autostart sshd: $($_.Exception.Message)"
+    }
+  }
+
   Write-Step "Mengatur $cfgPath"
   $lines = @()
   $isNew = -not (Test-Path $cfgPath)
@@ -287,7 +301,14 @@ try {
     if (-not $DryRun) {
       Copy-Item $cfgPath ("{0}.bak-h4ck-{1}" -f $cfgPath, (Get-Date -Format 'yyyyMMddHHmmss'))
     }
-    $lines = @(Get-Content $cfgPath | Where-Object { $_ -notmatch '^\s*(Port|PasswordAuthentication|PubkeyAuthentication|PermitRootLogin)\s' })
+    $kept = New-Object System.Collections.Generic.List[string]
+    $insideBlock = $false
+    foreach ($line in (Get-Content $cfgPath)) {
+      if ($line -match '^\s*#\s*BEGIN\s+h4ck-ssh') { $insideBlock = $true; continue }
+      if ($line -match '^\s*#\s*END\s+h4ck-ssh') { $insideBlock = $false; continue }
+      if (-not $insideBlock) { $kept.Add($line) }
+    }
+    $lines = @($kept | Where-Object { $_ -notmatch '^\s*(Port|PasswordAuthentication|PubkeyAuthentication|PermitRootLogin)\s' })
   }
   $block = @(
     '# BEGIN h4ck-ssh',
