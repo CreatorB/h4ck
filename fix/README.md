@@ -80,8 +80,8 @@ powershell -ExecutionPolicy Bypass -File smb.ps1 -ServerMode -ShareName 'Server 
 
 Yang diubah: `RestrictNullSessAccess=0` (di `LanmanServer\Parameters` dan di `Control\Lsa`),
 `LimitBlankPasswordUse=0`, `RestrictAnonymous=0`, restart `LanmanServer`, aturan firewall
-`File and Printer Sharing (SMB-In)` untuk port 445, dan share diberi akses `Everyone`.
-Semua bisa dikembalikan:
+`File and Printer Sharing (SMB-In)` untuk port 445, akun `Guest` diaktifkan kalau mati, dan
+share diberi akses `Everyone`. Semua bisa dikembalikan:
 
 ```powershell
 Set-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters' -Name RestrictNullSessAccess -Value 1

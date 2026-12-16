@@ -133,6 +133,13 @@ if ($ServerMode) {
       New-NetFirewallRule -DisplayName 'File and Printer Sharing (SMB-In)' -Enabled True -Direction Inbound -Protocol TCP -Action Allow -LocalPort 445 -Profile Any -ErrorAction Stop | Out-Null
     }
   } | Out-Null
+  Invoke-Step "Akun Guest server aktif (logon tanpa sandi ditolak kalau akun ini mati)" {
+    $guestAccount = Get-LocalUser -Name Guest -ErrorAction SilentlyContinue
+    if ($guestAccount -and -not $guestAccount.Enabled) {
+      Enable-LocalUser -Name Guest -ErrorAction Stop
+      Write-Host "  Akun Guest diaktifkan."
+    }
+  } | Out-Null
   if ($ShareName) {
     Invoke-Step "Share '$ShareName' memberi akses Everyone" {
       $share = Get-SmbShare -Name $ShareName -ErrorAction Stop
