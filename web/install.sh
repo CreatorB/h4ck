@@ -5,24 +5,27 @@ BASE_URL="${H4CK_BASE_URL:-https://raw.githubusercontent.com/CreatorB/h4ck/main/
 WEB_DIR=""
 SHARE_DIR=""
 PASSWORD=""
+DAV_PASSWORD=""
 CONSOLE_NAME="terminal.php"
 DAV_NAME="dav.php"
 ALLOW_IPS=""
 DRY_RUN=0
+INSTALLED=()
 
 usage() {
   printf '%s\n' "Pakai: install.sh [opsi]"
   printf '%s\n' ""
   printf '%s\n' "  --dir PATH          folder web root (default: folder saat ini)"
-  printf '%s\n' "  --share PATH        folder share WebDAV (default: <dir>/../share)"
-  printf '%s\n' "  --pass SANDI        tulis sandi ke berkas di luar web root"
+  printf '%s\n' "  --share PATH        folder share WebDAV, wajib di luar web root"
+  printf '%s\n' "  --pass SANDI        sandi terminal, ditulis ke .h4ck-web-pass"
+  printf '%s\n' "  --dav-pass SANDI    sandi WebDAV, ditulis ke .h4ck-dav-pass"
   printf '%s\n' "  --console-name NAMA nama berkas terminal (default: terminal.php)"
   printf '%s\n' "  --dav-name NAMA     nama berkas WebDAV (default: dav.php)"
   printf '%s\n' "  --allow-ip IP       batasi akses ke IP/subnet ini (bisa diulang)"
   printf '%s\n' "  --base-url URL      sumber unduhan lain"
   printf '%s\n' "  --dry-run           tampilkan rencana tanpa mengubah apa pun"
   printf '%s\n' ""
-  printf '%s\n' "Contoh: bash install.sh --dir ~/public_html --allow-ip 192.168.20.0/24"
+  printf '%s\n' "Contoh: bash install.sh --dir ~/public_html --share ~/share --dav-pass 'sandi-dav'"
 }
 
 while [ $# -gt 0 ]; do
@@ -30,6 +33,7 @@ while [ $# -gt 0 ]; do
     --dir) WEB_DIR="${2:?--dir butuh nilai}"; shift 2 ;;
     --share) SHARE_DIR="${2:?--share butuh nilai}"; shift 2 ;;
     --pass) PASSWORD="${2:?--pass butuh nilai}"; shift 2 ;;
+    --dav-pass) DAV_PASSWORD="${2:?--dav-pass butuh nilai}"; shift 2 ;;
     --console-name) CONSOLE_NAME="${2:?--console-name butuh nilai}"; shift 2 ;;
     --dav-name) DAV_NAME="${2:?--dav-name butuh nilai}"; shift 2 ;;
     --allow-ip) ALLOW_IPS="$ALLOW_IPS $2"; shift 2 ;;
@@ -53,9 +57,15 @@ WEB_DIR="${WEB_DIR%/}"
 [ -n "$SHARE_DIR" ] || SHARE_DIR="$(dirname "$WEB_DIR")/share"
 SHARE_DIR="${SHARE_DIR%/}"
 ALLOW_IPS="$(printf '%s' "$ALLOW_IPS" | sed 's/^[[:space:]]*//; s/[[:space:]][[:space:]]*/ /g')"
+PARENT_DIR="$(dirname "$WEB_DIR")"
 
-TMP="$(mktemp "${TMPDIR:-/tmp}/h4ck-web.XXXXXX")"
-cleanup() { rm -f "$TMP"; }
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/h4ck-web.XXXXXX")"
+cleanup() {
+  for f in ${INSTALLED[@]+"${INSTALLED[@]}"}; do
+    rm -f "$f"
+  done
+  rm -rf "$WORK"
+}
 trap cleanup EXIT
 
 fetch() {
@@ -75,49 +85,81 @@ if [ "$DRY_RUN" = "1" ]; then
   say "  folder share    : $SHARE_DIR"
   say "  berkas terminal : $WEB_DIR/$CONSOLE_NAME"
   say "  berkas WebDAV   : $WEB_DIR/$DAV_NAME"
-  say "  aturan .htaccess: $WEB_DIR/.htaccess (blok h4ck)"
+  say "  aturan .htaccess: $WEB_DIR/.htaccess (blok h4ck-web)"
+  say "  berkas sandi    : $PARENT_DIR/.h4ck-web-pass dan $PARENT_DIR/.h4ck-dav-pass"
+  say "  berkas root     : $PARENT_DIR/.h4ck-dav-root"
   [ -n "$ALLOW_IPS" ] && say "  IP diizinkan    :$ALLOW_IPS"
-  if [ -n "$PASSWORD" ]; then
-    say "  berkas sandi    : $(dirname "$WEB_DIR")/.h4ck-web-pass"
-  else
-    say "  berkas sandi    : belum diatur (pengguna wajib diganti sendiri)"
-  fi
   exit 0
+fi
+
+case "$SHARE_DIR" in
+  "$WEB_DIR"|"$WEB_DIR"/*) die "folder share harus berada di luar web root ($WEB_DIR)" ;;
+esac
+SHARE_DIR_PHP="$SHARE_DIR"
+if command -v cygpath >/dev/null 2>&1; then
+  converted="$(cygpath -m "$SHARE_DIR" 2>/dev/null || true)"
+  if [ -n "$converted" ]; then
+    SHARE_DIR_PHP="$converted"
+  fi
 fi
 
 mkdir -p "$WEB_DIR" "$SHARE_DIR" || die "gagal membuat folder: $WEB_DIR / $SHARE_DIR"
 chmod 0755 "$SHARE_DIR" 2>/dev/null || true
 
 step "Mengunduh berkas dari $BASE_URL"
-fetch "$BASE_URL/terminal.php" "$TMP"
-cp "$TMP" "$WEB_DIR/$CONSOLE_NAME" || die "gagal menulis $WEB_DIR/$CONSOLE_NAME"
-fetch "$BASE_URL/dav.php" "$TMP"
-cp "$TMP" "$WEB_DIR/$DAV_NAME" || die "gagal menulis $WEB_DIR/$DAV_NAME"
+fetch "$BASE_URL/terminal.php" "$WORK/terminal.php"
+fetch "$BASE_URL/dav.php" "$WORK/dav.php"
+for f in terminal.php dav.php; do
+  [ -s "$WORK/$f" ] || die "berkas $f kosong setelah diunduh"
+  head -c 5 "$WORK/$f" | grep -q '<?php' || die "berkas $f bukan PHP yang valid"
+done
+
+step "Memasang berkas ke $WEB_DIR"
+cp "$WORK/terminal.php" "$WEB_DIR/$CONSOLE_NAME" || die "gagal menulis $WEB_DIR/$CONSOLE_NAME"
+INSTALLED+=("$WEB_DIR/$CONSOLE_NAME")
+cp "$WORK/dav.php" "$WEB_DIR/$DAV_NAME" || die "gagal menulis $WEB_DIR/$DAV_NAME"
+INSTALLED+=("$WEB_DIR/$DAV_NAME")
 chmod 0644 "$WEB_DIR/$CONSOLE_NAME" "$WEB_DIR/$DAV_NAME" 2>/dev/null || true
 
 if [ -n "$PASSWORD" ]; then
-  PASS_FILE="$(dirname "$WEB_DIR")/.h4ck-web-pass"
-  printf '%s' "$PASSWORD" > "$PASS_FILE" || die "gagal menulis $PASS_FILE"
-  chmod 0600 "$PASS_FILE" 2>/dev/null || true
-  step "Sandi ditulis ke $PASS_FILE"
+  printf '%s' "$PASSWORD" > "$PARENT_DIR/.h4ck-web-pass" || die "gagal menulis $PARENT_DIR/.h4ck-web-pass"
+  chmod 0600 "$PARENT_DIR/.h4ck-web-pass" 2>/dev/null || true
+  step "Sandi terminal ditulis ke $PARENT_DIR/.h4ck-web-pass"
 else
-  step "Sandi belum diatur"
-  say "  Ganti sandi lewat salah satu cara ini:"
-  say "  1. Buat berkas $(dirname "$WEB_DIR")/.h4ck-web-pass berisi satu baris sandi"
-  say "  2. Tambahkan 'SetEnv H4CK_WEB_PASS \"sandi-anda\"' di blok .htaccess di bawah"
-  say "  3. Edit $WEB_DIR/$CONSOLE_NAME, ganti nilai GANTI-SANDI-INI"
+  step "Sandi terminal belum diatur"
+  say "  Buat berkas $PARENT_DIR/.h4ck-web-pass berisi satu baris sandi, atau"
+  say "  tambahkan SetEnv H4CK_WEB_PASS \"sandi-anda\" di blok .htaccess di bawah"
 fi
 
+if [ -n "$DAV_PASSWORD" ]; then
+  printf '%s' "$DAV_PASSWORD" > "$PARENT_DIR/.h4ck-dav-pass" || die "gagal menulis $PARENT_DIR/.h4ck-dav-pass"
+  chmod 0600 "$PARENT_DIR/.h4ck-dav-pass" 2>/dev/null || true
+  step "Sandi WebDAV ditulis ke $PARENT_DIR/.h4ck-dav-pass"
+else
+  step "Sandi WebDAV belum diatur"
+  say "  WebDAV akan menolak semua permintaan sampai sandi diisi."
+  say "  Buat berkas $PARENT_DIR/.h4ck-dav-pass berisi satu baris sandi, atau"
+  say "  tambahkan SetEnv H4CK_DAV_PASS \"sandi-anda\" di blok .htaccess di bawah"
+fi
+
+printf '%s' "$SHARE_DIR_PHP" > "$PARENT_DIR/.h4ck-dav-root" || die "gagal menulis $PARENT_DIR/.h4ck-dav-root"
+chmod 0600 "$PARENT_DIR/.h4ck-dav-root" 2>/dev/null || true
+step "Folder share dicatat di $PARENT_DIR/.h4ck-dav-root"
+
 HTACCESS="$WEB_DIR/.htaccess"
+HTACCESS_TMP="$WEB_DIR/.htaccess.h4ck.tmp"
 BLOCK_START="# BEGIN h4ck-web"
 BLOCK_END="# END h4ck-web"
 if [ -f "$HTACCESS" ]; then
   cp "$HTACCESS" "$HTACCESS.bak-h4ck-$(date +%Y%m%d%H%M%S)"
-  sed -i "/^$BLOCK_START\$/,/^$BLOCK_END\$/d" "$HTACCESS"
+  sed "/^${BLOCK_START}\$/,/^${BLOCK_END}\$/d" "$HTACCESS" > "$HTACCESS_TMP"
+else
+  : > "$HTACCESS_TMP"
 fi
 {
   printf '%s\n' "$BLOCK_START"
   printf '%s\n' "Options -Indexes"
+  printf '%s\n' "SetEnv H4CK_DAV_ROOT \"$SHARE_DIR_PHP\""
   if [ -n "$ALLOW_IPS" ]; then
     printf '%s\n' "<Files \"$CONSOLE_NAME\">"
     printf '%s\n' "  Require ip $ALLOW_IPS"
@@ -127,11 +169,12 @@ fi
     printf '%s\n' "</Files>"
   fi
   printf '%s\n' "$BLOCK_END"
-} > "$TMP"
-cat "$TMP" >> "$HTACCESS" || die "gagal menulis $HTACCESS"
-
+} >> "$HTACCESS_TMP"
+mv "$HTACCESS_TMP" "$HTACCESS" || die "gagal menulis $HTACCESS"
 step "Aturan .htaccess ditulis di $HTACCESS"
 [ -n "$ALLOW_IPS" ] && say "  Akses dibatasi ke:$ALLOW_IPS" || say "  Akses dibebas dari IP mana pun (tambahkan --allow-ip untuk membatasi)"
+
+INSTALLED=()
 
 say ""
 say "=== SIAP ==="
@@ -149,6 +192,6 @@ say "  2. Isi https://domain-kamu/$DAV_NAME (user: nama bebas, password: sandi W
 say "  3. Buka drive itu dari Excel/WPS/LibreOffice seperti folder biasa"
 say ""
 say "PERINGATAN:"
-say "  1. Ganti sandi sebelum dipakai, jangan dibiarkan bawaan"
+say "  1. Ganti sandi terminal dan sandi WebDAV sebelum dipakai"
 say "  2. Scanner internet mencari terminal.php; ganti nama berkasnya kalau perlu"
 say "  3. Hapus berkas ini dari hosting setelah selesai, atau batasi IP"
