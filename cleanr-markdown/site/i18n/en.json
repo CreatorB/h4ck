@@ -1,0 +1,58 @@
+{
+  "title": "Be Cleanr Markdown",
+  "tagline": "Tidy up markdown text in your browser",
+  "input": {
+    "label": "Input text",
+    "placeholder": "Paste your markdown text here"
+  },
+  "output": {
+    "label": "Result",
+    "placeholder": "The cleaned result shows up here once there is input text"
+  },
+  "options": {
+    "title": "Transformations",
+    "remove-comments": "Remove HTML comments",
+    "remove-trailing-space": "Remove trailing spaces",
+    "tabs-to-spaces": "Tabs to 4 spaces",
+    "normalize-line-endings": "CRLF to LF",
+    "collapse-blank-lines": "Collapse repeated blank lines",
+    "trim-blank-edges": "Trim blank lines at the edges",
+    "normalize-list-markers": "List markers to -",
+    "headings-to-atx": "Setext headings to ATX",
+    "remove-heading-markers": "Remove heading markers",
+    "remove-zero-width": "Remove zero-width characters",
+    "remove-empty-links": "Remove empty links",
+    "collapse-multiple-spaces": "Collapse multiple spaces"
+  },
+  "actions": {
+    "clean": "Clean",
+    "copy": "Copy",
+    "download": "Download",
+    "sample": "Sample",
+    "clear": "Clear",
+    "cleaned": "Text cleaned",
+    "copied": "Copied to clipboard",
+    "copyFailed": "Copy failed, select the result text manually",
+    "nothingToCopy": "There is no result to copy yet",
+    "downloaded": "The cleaned.md file was downloaded",
+    "sampleLoaded": "Sample text loaded",
+    "cleared": "Text cleared"
+  },
+  "stats": {
+    "input": "Characters in",
+    "output": "Characters out",
+    "removed": "Characters removed"
+  },
+  "footer": {
+    "note": "Text is processed on your own device, nothing is sent to a server."
+  },
+  "theme": {
+    "group": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "Follow system"
+  },
+  "lang": {
+    "group": "Language"
+  }
+}

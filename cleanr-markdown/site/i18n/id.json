@@ -1,0 +1,58 @@
+{
+  "title": "Be Cleanr Markdown",
+  "tagline": "Rapikan teks markdown di browser",
+  "input": {
+    "label": "Teks masuk",
+    "placeholder": "Tempelkan teks markdown di sini"
+  },
+  "output": {
+    "label": "Hasil",
+    "placeholder": "Hasil bersih muncul di sini setelah ada teks masuk"
+  },
+  "options": {
+    "title": "Transformasi",
+    "remove-comments": "Hapus komentar HTML",
+    "remove-trailing-space": "Hapus spasi di akhir baris",
+    "tabs-to-spaces": "Tab jadi 4 spasi",
+    "normalize-line-endings": "CRLF jadi LF",
+    "collapse-blank-lines": "Baris kosong berlebih jadi satu",
+    "trim-blank-edges": "Buang baris kosong di awal dan akhir",
+    "normalize-list-markers": "Penanda daftar jadi -",
+    "headings-to-atx": "Heading setext jadi ATX",
+    "remove-heading-markers": "Hapus penanda heading",
+    "remove-zero-width": "Hapus karakter zero-width",
+    "remove-empty-links": "Hapus link kosong",
+    "collapse-multiple-spaces": "Spasi ganda jadi satu"
+  },
+  "actions": {
+    "clean": "Bersihkan",
+    "copy": "Salin",
+    "download": "Unduh",
+    "sample": "Contoh",
+    "clear": "Kosongkan",
+    "cleaned": "Teks sudah dibersihkan",
+    "copied": "Tersalin ke papan klip",
+    "copyFailed": "Gagal menyalin, pilih teks hasil secara manual",
+    "nothingToCopy": "Belum ada hasil untuk disalin",
+    "downloaded": "Berkas cleaned.md diunduh",
+    "sampleLoaded": "Contoh teks dimuat",
+    "cleared": "Teks dikosongkan"
+  },
+  "stats": {
+    "input": "Karakter masuk",
+    "output": "Karakter keluar",
+    "removed": "Karakter dibuang"
+  },
+  "footer": {
+    "note": "Teks diproses di perangkat Anda sendiri, tidak ada yang dikirim ke server."
+  },
+  "theme": {
+    "group": "Tema",
+    "light": "Terang",
+    "dark": "Gelap",
+    "system": "Ikuti sistem"
+  },
+  "lang": {
+    "group": "Bahasa"
+  }
+}

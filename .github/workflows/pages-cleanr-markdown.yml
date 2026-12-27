@@ -1,0 +1,65 @@
+name: Publish Be Cleanr Markdown
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "cleanr-markdown/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-cleanr-markdown-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: cleanr-markdown
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test
+
+  publish:
+    needs: test
+    if: github.repository == 'CreatorB/h4ck' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Push to creatorbe/tools
+        shell: bash
+        env:
+          PAGES_DEPLOY_KEY: ${{ secrets.PAGES_DEPLOY_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test -n "$PAGES_DEPLOY_KEY" || { echo "::error::PAGES_DEPLOY_KEY is not set"; exit 1; }
+          install -m 700 -d ~/.ssh
+          (umask 077 && printf '%s\n' "$PAGES_DEPLOY_KEY" | tr -d '\r' > ~/.ssh/deploy)
+          gh api meta --jq '.ssh_keys[] | "github.com " + .' > ~/.ssh/known_hosts
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes"
+          rm -rf out
+          git clone -q --depth 1 --branch gh-pages git@github.com:creatorbe/tools.git out
+          rm -rf out/be-cleanr-markdown
+          mkdir -p out/be-cleanr-markdown
+          cp -r cleanr-markdown/site/. out/be-cleanr-markdown/
+          cd out
+          git add -A
+          if git diff --cached --quiet; then
+            echo "no site changes to publish"
+          else
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Publish be-cleanr-markdown ${GITHUB_SHA::7}"
+            git push origin gh-pages
+          fi

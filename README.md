@@ -71,6 +71,7 @@ creatorbe-workspace/            <- workspace lokal (nama disamarkan, isi tetap t
 | Perbaikan SMB | [`fix/`](fix/) | Windows · Linux |
 | Web terminal | [`web/terminal/`](web/terminal/) | Hosting cPanel/Linux · Windows |
 | Folder sharing WebDAV | [`web/dav/`](web/dav/) | Hosting cPanel/Linux · Windows |
+| Be Cleanr Markdown | [`cleanr-markdown/`](cleanr-markdown/) | Halaman statis (GitHub Pages) |
 
 ### Tool SSH
 
@@ -181,6 +182,20 @@ irm https://raw.githubusercontent.com/CreatorB/h4ck/main/web/dav/install.ps1 | i
 
 Ganti sandi sebelum dipakai, dan hapus berkasnya dari hosting setelah selesai.
 Detail ada di [`web/README.md`](web/README.md).
+
+### Tool Be Cleanr Markdown
+
+Perkakas web untuk merapikan teks markdown: tempel teks, pilih transformasi (hapus
+komentar, rapikan spasi, buang penanda heading, normalkan daftar), lihat hasil bersih,
+lalu salin atau unduh. Tanpa build step, tanpa dependency, semua diproses di perangkat
+sendiri.
+
+```bash
+cd cleanr-markdown && node --test
+```
+
+Terbit di <https://creatorbe.github.io/tools/be-cleanr-markdown/>.
+Detail ada di [`cleanr-markdown/README.md`](cleanr-markdown/README.md).
 
 ## Menambah tool baru
 

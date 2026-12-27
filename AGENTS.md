@@ -1,9 +1,9 @@
 # h4ck
 
-Kumpulan tool akses perangkat jarak jauh. Saat ini ada lima tool: **SSH** (`ssh/`),
-**VNC** (`vnc/`), **Perbaikan SMB** (`fix/`), **Web terminal + share WebDAV** (`web/`),
-dan **WebDAV server jaringan lokal** (`dav/`). Repo publik; dipakai sendiri, bukan
-library orang lain.
+Kumpulan tool akses perangkat jarak jauh dan perkakas web. Saat ini ada enam tool:
+**SSH** (`ssh/`), **VNC** (`vnc/`), **Perbaikan SMB** (`fix/`), **Web terminal + share
+WebDAV** (`web/`), **WebDAV server jaringan lokal** (`dav/`), dan **Be Cleanr Markdown**
+(`cleanr-markdown/`). Repo publik; dipakai sendiri, bukan library orang lain.
 
 Indeks tool ada di `AGENTS.md` ini dan README tiap tool. README di root repo sengaja
 tidak ada: isinya tumpang tindih dengan peta di bawah.
@@ -49,6 +49,12 @@ Status, task, laporan, dan rahasia aplikasi ini dicatat di `../../work/`, bukan 
 | `dav/install.ps1` | Pemasangan Windows: unduh binary, scheduled task, firewall, cetak URL. |
 | `dav/install.sh` | Pemasangan Linux/macOS: unduh binary, service `systemd --user`. |
 | `dav/docs/runbooks/webdav-lan.md` | Runbook WebDAV LAN: pasang, proxy Apache/Nginx, firewall, pakai dari Excel. |
+| `cleanr-markdown/` | Perkakas web Be Cleanr Markdown: bersihkan teks markdown di browser (HTML/CSS/JS tanpa build step). |
+| `cleanr-markdown/site/` | Isi situs yang diterbitkan ke `https://creatorbe.github.io/tools/be-cleanr-markdown/`. |
+| `cleanr-markdown/tests/cleaner.test.js` | Tes modul pembersih (node:test). |
+| `cleanr-markdown/scripts/serve.js` | Server statis lokal `127.0.0.1:8124`. |
+| `cleanr-markdown/docs/runbooks/deploy.md` | Runbook deploy manual ke GitHub Pages. |
+| `.github/workflows/pages-cleanr-markdown.yml` | Tes lalu dorong `cleanr-markdown/site/` ke `creatorbe/tools` branch `gh-pages`. |
 
 ## Perintah
 
@@ -77,6 +83,10 @@ php -l web/terminal/terminal.php && php -l web/dav/dav.php
 cd dav && go test ./... && go vet ./...
 bash dav/install.sh --dry-run
 powershell -ExecutionPolicy Bypass -File dav/install.ps1 -DryRun
+
+# uji tool web Be Cleanr Markdown tanpa mengubah apa pun:
+cd cleanr-markdown && node --test
+node cleanr-markdown/scripts/serve.js
 ```
 
 ## Jebakan
@@ -121,6 +131,8 @@ powershell -ExecutionPolicy Bypass -File dav/install.ps1 -DryRun
   kalau hosting tidak memakai HTTPS.
 - Server bawaan PHP menormalisasi path, jadi uji path traversal harus lewat router
   yang meneruskan path mentah.
+- `cleanr-markdown/` terbit ke GitHub Pages (`creatorbe/tools`), bukan ke hosting cPanel.
+  Workflow-nya ada di root repo (`.github/workflows/`), bukan di dalam folder app.
 
 ## Git
 

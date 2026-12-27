@@ -1,0 +1,11 @@
+{
+  "name": "be-cleanr-markdown",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Pembersih teks markdown di browser, dua bahasa, tanpa build step.",
+  "scripts": {
+    "test": "node --test",
+    "serve": "node scripts/serve.js"
+  }
+}
