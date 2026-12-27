@@ -421,6 +421,43 @@ textarea:focus-visible,
   margin-inline: auto;
 }
 
+.foot-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.foot-line .heart {
+  color: var(--danger);
+}
+
+.foot-sep {
+  opacity: 0.6;
+}
+
+.foot-contribute {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap);
+  padding: 0 4px;
+  color: var(--primary);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.foot-contribute:hover .source-mark {
+  opacity: 0.75;
+}
+
+.foot-note {
+  margin-top: 6px;
+}
+
 @media (min-width: 720px) {
   .brand {
     flex: 1 1 auto;

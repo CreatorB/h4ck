@@ -44,6 +44,9 @@
     "removed": "Karakter dibuang"
   },
   "footer": {
+    "craftedWith": "Dibuat dengan",
+    "openContribute": "Buka kontribusi",
+    "love": "cinta",
     "note": "Teks diproses di perangkat Anda sendiri, tidak ada yang dikirim ke server."
   },
   "theme": {

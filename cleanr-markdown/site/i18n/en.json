@@ -44,6 +44,9 @@
     "removed": "Characters removed"
   },
   "footer": {
+    "craftedWith": "Crafted with",
+    "openContribute": "Open contribute",
+    "love": "love",
     "note": "Text is processed on your own device, nothing is sent to a server."
   },
   "theme": {

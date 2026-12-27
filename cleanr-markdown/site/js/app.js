@@ -142,6 +142,9 @@ function applyLanguage() {
   document.querySelectorAll("[data-i18n-label]").forEach((node) => {
     node.setAttribute("aria-label", translate(node.dataset.i18nLabel));
   });
+  document.querySelectorAll("[data-i18n-aria]").forEach((node) => {
+    node.setAttribute("aria-label", translate(node.dataset.i18nAria));
+  });
 }
 
 async function loadLanguage(lang) {
