@@ -50,7 +50,7 @@ creatorbe-workspace/            <- workspace lokal (nama disamarkan, isi tetap t
   sama tanpa duplikasi dan tanpa dua versi yang berbeda, jadi semua AI Coding Agent bisa baca dengan baik.
 - `work/` adalah **memori kerja** (status, task, laporan, keputusan). Tanpa itu, tiap sesi
   baru mulai dari nol dan hasil eksperimen lama hilang. (bahkan bisa memiliki banyak profile claude berbeda dalam 1 env, claudeMinimax, claudeMax, claudePro, putus sesi dan resume dari model lain karena yang terpenting itu context)
-- `skill`, saya sendiri penganut no skill supaya tidak menjadikan tembok pembatas, kecuali ketika pengerjaan model AI mulai bias dan habis waktu untuk mencari referensi, kita bantu mereferensikan senjata yang tepat dari pengalaman kita sebelumnya.
+- `skill`, saya sendiri penganut no skill supaya tidak menjadikan tembok pembatas, kecuali ketika pengerjaan model AI mulai bias dan habis waktu untuk mencari referensi, kita bantu mereferensikan senjata yang tepat dari pengalaman kita sebelumnya, bi'idznillah.
 - Selebihnya selalu uptodate, saat proyek ini dibuat saya sudah menggunakan herdr kisaran 2 bulanan lalu dan 4 profile claude cli dengan custom model dimana tiap mulai sesi sudah jalan beberapa plugin untuk menghemat token.
 
 ## 
